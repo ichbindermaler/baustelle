@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e3001b">
+<title>Tagesrückblick · Bäßgen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --rot:#e3001b; --rot-dunkel:#920e14; --papier:#f7f4ec; --karte:#fffdf8;
+  --text:#1d1b18; --grau:#6f6a62; --linie:#e3ddd0;
+  --ort:#2f6f8f; --ort-hell:#e4eef3;   /* Funktionsfarbe GPS-Besuch, bewusst kein Rot */
+  --ok:#2e7d4f;
+  --k-angebot:#b9852e; --k-begleitung:#2f6f8f; --k-nach:#4f7f63; --k-allgemein:#8a8478; --k-privat:#c9c2b4;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--papier);color:var(--text);font:15px/1.45 Inter,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px 180px}
+header{display:flex;align-items:center;gap:12px;padding:14px 0 6px}
+header img{width:40px;height:auto}
+header h1{font:600 22px/1.1 Oswald,sans-serif;margin:0;letter-spacing:.3px}
+header .sub{font:600 18px/1 Caveat,cursive;color:var(--rot);transform:rotate(-2deg);display:inline-block}
+.hinweis{background:#fff4d6;border:1px solid #ecd9a0;border-radius:10px;padding:8px 12px;font-size:13px;margin:6px 0 10px}
+.tage{display:flex;gap:6px;overflow-x:auto;padding:8px 0 10px;scrollbar-width:none}
+.tag{flex:0 0 auto;min-width:58px;padding:7px 8px;border-radius:12px;border:1px solid var(--linie);background:var(--karte);text-align:center;position:relative}
+.tag b{display:block;font:600 15px Oswald,sans-serif}
+.tag small{font-size:11px;color:var(--grau)}
+.tag.aktiv{border-color:var(--text);background:var(--text);color:#fff}
+.tag.aktiv small{color:#ddd}
+.tag .punkt{position:absolute;top:5px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--rot)}
+.tag .haken{position:absolute;top:2px;right:5px;font-size:11px;color:var(--ok)}
+.tag.aktiv .haken{color:#9fe0b8}
+.rahmen{display:flex;gap:10px;margin:4px 0 12px}
+.rahmen label{flex:1;background:var(--karte);border:1px solid var(--linie);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--grau)}
+.rahmen input{display:block;border:0;background:none;font:500 18px 'IBM Plex Mono',monospace;color:var(--text);padding:2px 0;width:100%}
+.fortschritt{font-size:13px;color:var(--grau);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.fortschritt .balken{flex:1;height:6px;background:var(--linie);border-radius:3px;margin-left:10px;overflow:hidden}
+.fortschritt .balken i{display:block;height:100%;background:var(--ok)}
+.block{display:flex;gap:10px;align-items:stretch;margin-bottom:6px;width:100%;text-align:left;cursor:pointer}
+.uhr{width:46px;flex:0 0 46px;font:500 12px 'IBM Plex Mono',monospace;color:var(--grau);padding-top:10px;text-align:right}
+.karte{flex:1;border-radius:12px;padding:10px 12px;background:var(--karte);border:1px solid var(--linie);border-left:4px solid var(--linie);min-height:44px}
+.karte .kopf{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.karte .titel{font-weight:600}
+.karte .dauer{font:500 12px 'IBM Plex Mono',monospace;color:var(--grau);white-space:nowrap}
+.karte .unter{font-size:13px;color:var(--grau);margin-top:2px}
+.karte .kat{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--grau);margin-bottom:1px}
+.block.vorort .karte{background:var(--ort-hell);border-color:#c5dbe6}
+.block.k-angebot .karte{border-left-color:var(--k-angebot)}
+.block.k-begleitung .karte{border-left-color:var(--k-begleitung)}
+.block.k-nachbearbeitung .karte{border-left-color:var(--k-nach)}
+.block.k-allgemein .karte{border-left-color:var(--k-allgemein)}
+.block.k-privat .karte{border-left-color:var(--k-privat);background:#f1ede4;color:var(--grau)}
+.block.offen .karte{border:1.5px dashed #c9bfa9;background:transparent}
+.block.offen.vorort .karte{background:var(--ort-hell);border-color:#9cc0d2}
+.block.offen .titel{color:var(--grau);font-weight:500}
+.vorschlag{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 10px;border-radius:999px;border:1px solid var(--text);background:#fff;font-size:13px;font-weight:500}
+.leer{padding:30px 10px;text-align:center;color:var(--grau)}
+.summe{margin-top:18px;background:var(--karte);border:1px solid var(--linie);border-radius:14px;padding:12px 14px}
+.summe h2{font:600 16px Oswald,sans-serif;margin:0 0 4px;letter-spacing:.3px}
+.legende{display:flex;gap:12px;font-size:11px;color:var(--grau);margin-bottom:8px;flex-wrap:wrap}
+.legende i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.zeile{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+.zeile .name{flex:0 0 40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zeile .bar{flex:1;height:9px;background:#efe9dc;border-radius:4px;overflow:hidden;display:flex}
+.zeile .bar i{display:block;height:100%}
+.zeile .wert{font:500 12px 'IBM Plex Mono',monospace;width:48px;text-align:right}
+.s1{background:#f4a3ad}.s2{background:var(--rot)}.s3{background:var(--rot-dunkel)}.sg{background:#b5aea2}
+.gesamt{display:flex;justify-content:space-between;border-top:1px solid var(--linie);margin-top:8px;padding-top:8px;font-weight:600}
+.gesamt .wert{font-family:'IBM Plex Mono',monospace}
+.nebenzeile{display:flex;justify-content:space-between;font-size:13px;color:var(--grau);margin-top:4px}
+.nebenzeile .wert{font:500 12px 'IBM Plex Mono',monospace}
+.aktionsleiste{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--papier) 30%);padding:18px 16px calc(14px + env(safe-area-inset-bottom))}
+.aktionsleiste .innen{max-width:560px;margin:0 auto;text-align:center}
+.haupt{width:100%;padding:15px;border:0;border-radius:14px;background:var(--rot);color:#fff;font:600 17px Oswald,sans-serif;letter-spacing:.5px}
+.haupt:disabled{background:#cfc8b8}
+.textlink{background:none;border:0;color:var(--grau);text-decoration:underline;font-size:13px;margin-top:8px;padding:4px}
+.status{font-size:13px;margin-top:6px;min-height:18px}
+.status.fehler{color:var(--rot-dunkel)}
+.status.ok{color:var(--ok)}
+/* Bearbeiten-Blatt */
+.schleier{position:fixed;inset:0;background:rgba(20,18,15,.45);display:none;z-index:10}
+.schleier.offen{display:block}
+.blatt{position:fixed;left:0;right:0;bottom:0;max-height:90vh;overflow:auto;background:var(--papier);border-radius:18px 18px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));z-index:11;transform:translateY(105%);transition:transform .2s}
+.blatt.offen{transform:none}
+.blatt .innen{max-width:560px;margin:0 auto}
+.blatt h3{font:600 19px Oswald,sans-serif;margin:4px 0 2px}
+.blatt .zeit{font:500 13px 'IBM Plex Mono',monospace;color:var(--grau)}
+.blatt h4{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--grau);margin:14px 0 6px}
+.kategorien{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.katknopf{padding:11px 10px;border-radius:12px;border:1px solid var(--linie);border-left:5px solid var(--linie);background:var(--karte);text-align:left;font-size:14px;font-weight:500;line-height:1.25}
+.katknopf small{display:block;font-weight:400;font-size:11px;color:var(--grau);margin-top:2px}
+.katknopf.an{background:var(--text);color:#fff;border-color:var(--text)}
+.katknopf.an small{color:#ccc}
+.katknopf[data-kat=angebot]{border-left-color:var(--k-angebot)}
+.katknopf[data-kat=begleitung]{border-left-color:var(--k-begleitung)}
+.katknopf[data-kat=nachbearbeitung]{border-left-color:var(--k-nach)}
+.katknopf[data-kat=allgemein]{border-left-color:var(--k-allgemein)}
+.katknopf[data-kat=privat]{border-left-color:var(--k-privat)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:8px 11px;border-radius:999px;border:1px solid var(--linie);background:var(--karte);font-size:14px}
+.chip.an{background:var(--text);border-color:var(--text);color:#fff}
+.chip.gps{border-color:#9cc0d2}
+.suche{width:100%;padding:9px 12px;border:1px solid var(--linie);border-radius:10px;font:inherit;background:#fff;margin-bottom:6px}
+textarea{width:100%;min-height:56px;padding:9px 12px;border:1px solid var(--linie);border-radius:10px;font:inherit;background:#fff;resize:vertical}
+.teilen{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.teilen input,.zeiten input{font:500 16px 'IBM Plex Mono',monospace;padding:7px 8px;border:1px solid var(--linie);border-radius:10px;background:#fff}
+.zeiten{display:flex;gap:8px;align-items:center}
+.klein{padding:8px 12px;border-radius:10px;border:1px solid var(--text);background:#fff;font-size:14px;font-weight:500}
+.blatt .haupt{margin-top:16px}
+.fehlt{color:var(--rot-dunkel);font-size:13px;margin-top:8px;min-height:1em}
+/* Tagesprotokoll (Sprachnotizen) */
+.protokoll{background:var(--karte);border:1px solid var(--linie);border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.protokoll h2{font:600 16px Oswald,sans-serif;margin:0 0 2px;letter-spacing:.3px}
+.protokoll .erkl{font-size:12px;color:var(--grau);margin-bottom:10px}
+.eingabe{display:flex;gap:8px;align-items:center}
+.mic{flex:1;padding:13px;border-radius:12px;border:0;background:var(--text);color:#fff;font:600 15px Inter,sans-serif}
+.mic.nimmt{background:var(--rot);animation:puls 1.2s infinite}
+@keyframes puls{50%{opacity:.75}}
+.tippknopf{padding:13px 14px;border-radius:12px;border:1px solid var(--linie);background:#fff;font-size:15px}
+.tippfeld{display:none;margin-top:8px}
+.tippfeld.offen{display:block}
+.tippfeld .reihe{display:flex;gap:8px;margin-top:6px}
+.tippfeld input[type=time]{font:500 15px 'IBM Plex Mono',monospace;padding:7px 8px;border:1px solid var(--linie);border-radius:10px;background:#fff}
+.notizen{margin-top:10px}
+.notiz{display:flex;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #efe9dc}
+.notiz .t{font:500 12px 'IBM Plex Mono',monospace;color:var(--grau);flex:0 0 40px;padding-top:1px}
+.notiz .x{margin-left:auto;background:none;border:0;color:var(--grau);padding:0 4px}
+.protokoll .meldung{font-size:13px;margin-top:6px;min-height:0}
+.protokoll .meldung.fehler{color:var(--rot-dunkel)}
+.karte .sprech{font-size:12.5px;color:var(--text);background:#fff;border-radius:8px;padding:5px 8px;margin-top:6px;border:1px solid #ece6d8}
+.karte .sprech b{font:500 11px 'IBM Plex Mono',monospace;color:var(--grau);margin-right:4px}
+.kileiste{display:flex;gap:8px;align-items:center;margin:0 0 10px;flex-wrap:wrap}
+.kiknopf{flex:1;padding:12px;border-radius:12px;border:1px solid var(--text);background:#fff;font-weight:600;font-size:14px}
+.kiknopf:disabled{opacity:.5}
+.block.vorschlagblock .karte{border-style:dashed;border-left-style:solid}
+/* Erfassungsansicht */
+#abschluss,#leisteA{display:none}
+body.abschluss #abschluss,body.abschluss #leisteA{display:block}
+body.abschluss #erfassen,body.abschluss #leisteE{display:none}
+.datumzeile{font:600 18px Oswald,sans-serif;margin:6px 0 10px;letter-spacing:.3px}
+.ortkarte{background:var(--ort-hell);border:1px solid #c5dbe6;border-radius:12px;padding:10px 12px;font-size:14px}
+.ortkarte small{display:block;color:var(--grau);font-size:12px}
+.grossmic-wrap{text-align:center;margin:26px 0 6px}
+.grossmic{width:180px;height:180px;border-radius:50%;border:0;background:var(--text);color:#fff;font:600 18px Oswald,sans-serif;letter-spacing:.5px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.grossmic .ic{font-size:46px;line-height:1}
+.grossmic.nimmt{background:var(--rot);animation:puls 1.2s infinite}
+.mic-hilfe{font-size:13px;color:var(--grau);margin-top:10px}
+#meldungE{text-align:center}
+.schnelltippen{text-align:center}
+.schnelltippen .tippfeld{text-align:left}
+.heutenotiert{margin-top:18px}
+.heutenotiert h2{font:600 16px Oswald,sans-serif;margin:0 0 4px;letter-spacing:.3px}
+.bisher{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 8px}
+.kz{background:var(--karte);border:1px solid var(--linie);border-radius:10px;padding:7px 10px}
+.kz b{display:block;font:500 16px 'IBM Plex Mono',monospace}
+.kz small{font-size:11.5px;color:var(--grau)}
+.eintrag{display:flex;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #efe9dc}
+.eintrag .t{font:500 11px/1.35 'IBM Plex Mono',monospace;color:var(--grau);flex:0 0 40px}
+.eintrag b{display:block;font-weight:600;font-size:13.5px}
+.eintrag small{color:var(--grau);font-size:12px}
+.eintrag:not(.fertig) b{color:var(--ort)}
+.ziel{display:inline-block;margin-left:6px;font-size:11.5px;color:var(--ort);background:var(--ort-hell);border-radius:6px;padding:0 6px;white-space:nowrap}
+.bauh small.vorl{display:block;font:400 11.5px Inter,sans-serif;color:var(--grau);letter-spacing:0}
+.bauh{font:600 14px Oswald,sans-serif;letter-spacing:.3px;margin:12px 0 6px}
+.baukarte{background:var(--karte);border:1px solid var(--linie);border-left:4px solid var(--k-begleitung);border-radius:12px;padding:9px 12px;margin-bottom:6px}
+.baukarte.gebucht{animation:rein .5s ease-out both}
+.baukarte.gebucht:nth-of-type(2){animation-delay:.1s}.baukarte.gebucht:nth-of-type(3){animation-delay:.2s}.baukarte.gebucht:nth-of-type(4){animation-delay:.3s}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.baukopf{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.bauname{font-weight:600;font-size:14px}
+.plus{font:500 14px 'IBM Plex Mono',monospace;color:var(--ok);white-space:nowrap}
+.bauteile{font-size:12px;color:var(--grau);margin-top:1px}
+.baubar{height:8px;background:#efe9dc;border-radius:4px;overflow:hidden;display:flex;margin-top:7px}
+.baubar i{display:block;height:100%}
+.baubar .alt{background:#b5aea2}.baubar .neu{background:var(--ok)}
+.baubar.drueber .neu{background:var(--rot)}
+.baustand{font-size:12px;color:var(--grau);margin-top:3px}
+.baustand b{color:var(--rot-dunkel)}
+.quittkopf{text-align:center;margin:6px 0 8px}
+.haken-gross{width:56px;height:56px;border-radius:50%;background:var(--ok);color:#fff;font-size:30px;line-height:56px;margin:0 auto 6px;animation:rein .4s ease-out both}
+.ortknopf{display:block;width:100%;margin-top:8px;padding:9px;border-radius:10px;border:1px solid #9cc0d2;background:#fff;font-size:13.5px;font-weight:500;color:var(--ort)}
+.ortknoepfe{display:flex;gap:6px;margin-top:8px}
+.ortknoepfe .ortknopf{margin-top:0;flex:1}
+.eintrag a{color:var(--ort)}
+.gruende{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.grund{padding:11px 10px;border-radius:12px;border:1px solid var(--linie);background:var(--karte);text-align:left;font-size:14px;font-weight:500}
+.grund:last-child:nth-child(odd){grid-column:span 2}
+.grund.an{background:var(--text);border-color:var(--text);color:#fff}
+.ortpin{font-size:40px;line-height:1;margin:4px 0 6px}
+.popinfo{font-size:13px;color:var(--grau);text-align:center;margin:6px 0 4px}
+.heutenotiert .leer2{font-size:13px;color:var(--grau);padding:6px 0}
+.offenhinweis{margin-top:16px;background:#fff4d6;border:1px solid #ecd9a0;border-radius:10px;padding:9px 12px;font-size:13px}
+.offenhinweis button{background:none;border:0;text-decoration:underline;font-weight:600;padding:0 2px}
+.feierabend{width:100%;padding:15px;border-radius:14px;border:2px solid var(--text);background:#fff;font:600 16px Oswald,sans-serif;letter-spacing:.4px}
+.zurueck{margin:0 0 2px;padding-left:0}
+.badge{display:inline-block;font-size:10px;letter-spacing:.5px;text-transform:uppercase;background:#fff4d6;border:1px solid #ecd9a0;border-radius:6px;padding:0 5px;margin-left:6px;color:#7a5b12;vertical-align:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="index.html" title="Zur Startseite"><img alt="Bäßgen" src="data:image/png;base64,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"></a>
+    <div><h1 id="titel">Mein Tag</h1><span class="sub" id="untertitel">kurz reinsprechen, fertig</span></div>
+  </header>
+  <div id="hinweis"></div>
+
+  <!-- Ansicht 1: einfache Erfassung über den Tag -->
+  <div id="erfassen">
+    <div class="datumzeile" id="datumzeile"></div>
+    <div class="ortkarte" id="ortkarte"></div>
+    <div class="grossmic-wrap">
+      <button class="grossmic" id="mic"><span class="ic">🎙</span><span id="micText">Reinsprechen</span></button>
+      <div class="mic-hilfe" id="micHilfe">Was machst du gerade? Ein Satz reicht.</div>
+    </div>
+    <div class="meldung" id="meldungE"></div>
+    <div class="schnelltippen">
+      <button class="textlink" id="schnellOeffnen">oder tippen</button>
+      <div class="tippfeld" id="schnellFeld">
+        <textarea id="schnelltext" placeholder="z. B. Mit Architekt Becker wegen Nachtrag Kita telefoniert"></textarea>
+        <div class="reihe"><button class="klein" id="schnellSpeichern">Speichern</button></div>
+      </div>
+    </div>
+    <div class="heutenotiert">
+      <h2>Heute bisher</h2>
+      <div class="bisher" id="bisher"></div>
+      <div id="bauheute"></div>
+      <div class="notizen" id="notizenE"></div>
+    </div>
+    <div id="offeneTage"></div>
+  </div>
+
+  <!-- Ansicht 2: Übersicht zum Absenden -->
+  <div id="abschluss">
+  <button class="textlink zurueck" id="zurueck">← Zurück zur Erfassung</button>
+  <div class="tage" id="tage"></div>
+  <div class="rahmen">
+    <label>Arbeitsbeginn<input type="time" id="beginn"></label>
+    <label>Feierabend<input type="time" id="ende"></label>
+  </div>
+  <div class="protokoll" id="protokoll">
+    <h2>Tagesprotokoll</h2>
+    <div class="erkl">Deine Notizen von diesem Tag. Daraus und aus GPS entsteht der Vorschlag für deine Zeiten.</div>
+    <div class="eingabe">
+      <button class="tippknopf" id="tippen">✍ Notiz nachtragen</button>
+    </div>
+    <div class="tippfeld" id="tippfeld">
+      <textarea id="tipptext" placeholder="z. B. Mit Architekt Becker wegen Nachtrag Kita telefoniert"></textarea>
+      <div class="reihe"><input type="time" id="tippzeit"><button class="klein" id="tippSpeichern">Notiz speichern</button></div>
+    </div>
+    <div class="meldung" id="meldung"></div>
+    <div class="notizen" id="notizen"></div>
+  </div>
+  <div class="kileiste" id="kileiste"></div>
+  <div class="fortschritt" id="fortschritt"></div>
+  <div id="zeitleiste"></div>
+  <div class="summe" id="summe"></div>
+  </div>
+</div>
+
+<div class="aktionsleiste" id="leisteE"><div class="innen">
+  <button class="feierabend" id="zumAbschluss">Feierabend: Zeiten prüfen &amp; abschicken</button>
+</div></div>
+
+<div class="aktionsleiste" id="leisteA"><div class="innen">
+  <button class="haupt" id="abschliessen">Tag abschließen</button>
+  <div class="status" id="status"></div>
+  <button class="textlink" id="restAllgemein">Alle offenen Lücken als Allgemein buchen</button>
+</div></div>
+
+<div class="schleier" id="schleier"></div>
+<div class="blatt" id="blatt"><div class="innen" id="blattInnen"></div></div>
+
+<script>
+// ===== Einstellungen =====
+var WEBHOOK = 'https://n8n.ichbindeinmaler.de/webhook/buero';
+var SPRACH_WEBHOOK = 'https://n8n.ichbindeinmaler.de/webhook/tagesprotokoll';
+var KLEINE_LUECKE = 5;     // Minuten: kürzere Lücken werden dem vorherigen Block zugeschlagen
+var WACKEL = 6;            // Minuten: kurz raus und wieder rein = ein Besuch
+
+// Die fünf Kategorien. projekt:true = geht ins Baustellencontrolling, braucht ein Projekt.
+// arbeit:false = wird erfasst, zählt aber nicht als Arbeitszeit.
+var KATEGORIEN = [
+  {id:'angebot',         name:'Angebotsvorbereitung', icon:'📝', projekt:true,  arbeit:true,  info:'Besichtigung, Kalkulation, Angebot'},
+  {id:'begleitung',      name:'Baustellenbegleitung', icon:'🏗️', projekt:true,  arbeit:true,  info:'Vor Ort, Fahrt, Abstimmung'},
+  {id:'nachbearbeitung', name:'Nachbearbeitung',      icon:'📐', projekt:true,  arbeit:true,  info:'Aufmaß, Rechnung, Nachtrag'},
+  {id:'allgemein',       name:'Allgemein',            icon:'🗂️', projekt:false, arbeit:true,  info:'unproduktiv, kein Projekt'},
+  {id:'privat',          name:'Privat',               icon:'🏠', projekt:false, arbeit:false, info:'keine Arbeitszeit'}
+];
+// optionale Feinangabe, je nach Kategorie
+var DETAILS = {
+  projekt:  ['Fahrt','Telefonat','Termin vor Ort','Mails / Schriftverkehr','Kalkulation','Aufmaß','Rechnung','Material'],
+  allgemein:['Fahrt','Telefonat','Mails / Büro','Besprechung Betrieb','Material / Lager','Werkstatt / Fahrzeug'],
+  privat:   ['Pause','Erledigung','Kinder','Arzt / Termin']
+};
+function kat(id){ for(var i=0;i<KATEGORIEN.length;i++){ if(KATEGORIEN[i].id===id) return KATEGORIEN[i]; } return null; }
+function detailsFuer(k){ if(!k) return []; if(k.projekt) return DETAILS.projekt; return DETAILS[k.id]||[]; }
+
+// ===== Zustand =====
+var params = new URLSearchParams(location.search);
+var TOKEN = (function(){
+  var t = params.get('m');
+  try{ if(t){ localStorage.setItem('mb_token', t); return t; } return localStorage.getItem('mb_token') || ''; }
+  catch(e){ return t || ''; }
+})();
+var DEMO = params.get('demo') === '1' || !TOKEN;
+var heute = isoDatum(new Date());
+var gewaehlt = params.get('tag') || heute;
+var daten = { ereignisse:[], tage:{}, baustellen:[], info:{} }; // info: Baustelle -> {soll, ist} Bauleitungsstunden
+var tag = null;
+var offenerBlock = -1;
+
+// ===== Hilfen =====
+function isoDatum(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function pad(n){ return (n<10?'0':'')+n; }
+function zuMin(hhmm){ if(!hhmm) return null; var p=hhmm.split(':'); return (+p[0])*60+(+p[1]); }
+function zuUhr(min){ min=Math.max(0,Math.min(1439,Math.round(min))); return pad(Math.floor(min/60))+':'+pad(min%60); }
+function dauerText(min){ var h=Math.floor(min/60), m=min%60; return h? (h+' h'+(m?' '+m+' min':'')) : (m+' min'); }
+function stunden(min){ return (min/60).toFixed(2).replace('.',','); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function minAusZeitpunkt(z){ var d=new Date(z); return d.getHours()*60+d.getMinutes(); }
+function lokalLesen(k){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } }
+function lokalSchreiben(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+function istFirma(ort){ return /firma|reisert|lager/i.test(ort||''); }
+function zahl(v){ var n=parseFloat(String(v==null?'':v).replace(',','.')); return isNaN(n)? null : n; }
+function kurz(s){ s=String(s||''); return s.length>28? s.slice(0,26)+'…' : s; }
+function dauer(x){ return zuMin(x.bis)-zuMin(x.von); }
+
+// ===== Daten holen =====
+function senden(body){
+  body.token = TOKEN;
+  return fetch(WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
+}
+function liste(antwort){
+  if(Array.isArray(antwort)){ if(antwort.length && antwort[0] && antwort[0].list) return antwort[0].list; return antwort; }
+  if(antwort && antwort.list) return antwort.list;
+  return [];
+}
+
+function laden(){
+  if(DEMO){ demoDaten(); zeigen(); return; }
+  setStatus('Lade …');
+  var von = new Date(); von.setDate(von.getDate()-13);
+  Promise.all([
+    senden({aktion:'standort_laden', von:isoDatum(von), bis:heute}),
+    senden({aktion:'baustellen_laden'}).catch(function(){ return []; })
+  ]).then(function(r){
+    var a = r[0] || {};
+    if(Array.isArray(a)) a = a[0] || {};
+    daten.ereignisse = liste(a.ereignisse);
+    daten.tage = {};
+    liste(a.tage).forEach(function(t){
+      var b = t.bloecke; if(typeof b==='string'){ try{ b=JSON.parse(b); }catch(e){ b=[]; } }
+      t.bloecke = b || [];
+      daten.tage[t.datum] = t;
+    });
+    daten.info = {};
+    var bl = r[1]; if(Array.isArray(bl) && bl[0] && bl[0].baustellen) bl = bl[0];
+    var baustellenListe = (bl && bl.baustellen) ? bl.baustellen : liste(bl);
+    daten.baustellen = baustellenListe.filter(function(b){ return b.status !== 'abgeschlossen'; }).map(function(b){
+      var n = b.bezeichnung || b.name || b.baustelle || b.titel || b.Title || '';
+      if(n) daten.info[n] = {soll: zahl(b.soll_bauleitung_h), ist: zahl(b.ist_bauleitung_h),
+                             lat: zahl(b.lat!=null? b.lat : b.breitengrad), lng: zahl(b.lng!=null? b.lng : b.laengengrad), radius: zahl(b.radius_m)};
+      return n;
+    }).filter(function(n){ return n; });
+    setStatus('');
+    zeigen();
+  }).catch(function(e){
+    setStatus('Konnte nicht laden ('+e.message+'). Es werden nur die Daten auf diesem Handy gezeigt.', 'fehler');
+    zeigen();
+  });
+}
+
+// ===== Aus GPS-Ereignissen Besuche und Lücken bauen =====
+function besucheFuer(datum){
+  var ev = daten.ereignisse.filter(function(e){ return isoDatum(new Date(e.zeitpunkt))===datum; })
+    .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); });
+  // per Klick in der App gemeldet = bestätigt; automatisch (OwnTracks) = muss abends bestätigt werden
+  var besuche=[], offen={}, perKlick={};
+  ev.forEach(function(e){
+    var ort=e.baustelle_text, m=minAusZeitpunkt(e.zeitpunkt);
+    if(e.ereignis==='enter'){ offen[ort]=m; perKlick[ort]=(e.quelle==='app'); }
+    else if(e.ereignis==='leave'){
+      besuche.push({ort:ort, von:(offen[ort]!=null? offen[ort] : null), bis:m, bestaetigt:!!perKlick[ort]});
+      delete offen[ort];
+    }
+  });
+  Object.keys(offen).forEach(function(ort){ besuche.push({ort:ort, von:offen[ort], bis:null, bestaetigt:!!perKlick[ort]}); });
+  besuche.sort(function(a,b){ return (a.von==null?-1:a.von)-(b.von==null?-1:b.von); });
+  var zus=[];
+  besuche.forEach(function(b){
+    var l=zus[zus.length-1];
+    if(l && l.ort===b.ort && l.bis!=null && b.von!=null && b.von-l.bis<=WACKEL){ l.bis=b.bis; l.bestaetigt=l.bestaetigt||b.bestaetigt; }
+    else zus.push(b);
+  });
+  return zus;
+}
+
+// ältere gespeicherte Blöcke (vor den fünf Kategorien) übersetzen
+function altUebersetzen(x){
+  if(x.kategorie!==undefined || x.taetigkeit===undefined) return x;
+  var t=x.taetigkeit, k='';
+  if(t==='pause'||t==='eigenes') k='privat';
+  else if(t==='angebot') k='angebot';
+  else if(t==='aufmass') k='nachbearbeitung';
+  else if(t && (!x.projekt || /^Allgemein/.test(x.projekt))) k='allgemein';
+  else if(t) k='begleitung';
+  return {von:x.von, bis:x.bis, gps:x.gps||'', kategorie:k, projekt:(k && kat(k).projekt)? x.projekt:'', detail:'', notiz:x.notiz||''};
+}
+
+function tagAufbauen(datum){
+  var gesp = juengster(daten.tage[datum], lokalLesen('tr_'+datum));
+  var notizen = (gesp && gesp.notizen) || [];
+  if(typeof notizen==='string'){ try{ notizen=JSON.parse(notizen); }catch(e){ notizen=[]; } }
+  // Gespeicherte Blöcke nur nehmen, wenn schon von Hand bearbeitet oder abgeschlossen.
+  // Sonst jedes Mal neu aus GPS bauen, damit spätere Standortmeldungen noch auftauchen.
+  if(gesp && gesp.bloecke && gesp.bloecke.length && (gesp.bearbeitet || gesp.abgeschlossen || gesp.bearbeitet===undefined)){
+    return {datum:datum, beginn:gesp.beginn, ende:gesp.ende, bloecke:gesp.bloecke.map(altUebersetzen), notizen:notizen,
+            Id:gesp.Id||null, abgeschlossen:!!gesp.abgeschlossen, bearbeitet:true};
+  }
+  var besuche = besucheFuer(datum);
+  var jetzt = new Date(), jetztMin = jetzt.getHours()*60+jetzt.getMinutes();
+  var beginn = besuche.length? (besuche[0].von!=null? besuche[0].von : 7*60) : null;
+  var ende = null;
+  if(besuche.length){
+    var letzter = besuche[besuche.length-1];
+    ende = letzter.bis!=null? letzter.bis : (datum===heute? jetztMin : Math.max(letzter.von+60, 16*60));
+  }
+  // Ohne GPS, aber mit Notizen: Rahmen aus den Notizen ableiten
+  if(beginn==null && notizen.length){
+    var zeiten=notizen.map(function(n){ return zuMin(n.zeit); }).sort(function(a,b){return a-b;});
+    beginn=Math.min(zeiten[0], 7*60); ende=Math.max(zeiten[zeiten.length-1]+30, datum===heute? jetztMin : 16*60);
+  }
+  return {datum:datum, beginn:beginn!=null?zuUhr(beginn):'', ende:ende!=null?zuUhr(ende):'',
+          bloecke:bloeckeBauen(besuche, beginn, ende), notizen:notizen,
+          Id:(gesp&&gesp.Id)||null, abgeschlossen:false, bearbeitet:false};
+}
+function juengster(a,b){
+  if(!a) return b; if(!b) return a;
+  return (b.geaendert||0) > (a.geaendert||0) ? b : a;
+}
+
+function leer(von,bis,gps){ return {von:zuUhr(von), bis:zuUhr(bis), gps:gps||'', kategorie:'', projekt:'', detail:'', notiz:''}; }
+
+function bloeckeBauen(besuche, beginn, ende){
+  if(beginn==null || ende==null || ende<=beginn) return [];
+  var b=[], pos=beginn;
+  besuche.forEach(function(v){
+    var von = v.von==null? beginn : v.von, bis = v.bis==null? ende : v.bis;
+    von=Math.max(von,beginn); bis=Math.min(bis,ende);
+    if(bis<=pos) return;
+    if(von>pos) b.push(leer(pos,von));
+    von=Math.max(von,pos);
+    var x=leer(von,bis,v.ort);
+    // Auf einer Baustelle: Baustellenbegleitung vorbelegen. In der Firma: offen lassen,
+    // dort kann es Angebot, Nachbearbeitung oder Allgemein gewesen sein.
+    if(!istFirma(v.ort)){ x.kategorie='begleitung'; x.projekt=v.ort; x.detail='Termin vor Ort'; x.vorschlag=!v.bestaetigt; }
+    x.perKlick=!!v.bestaetigt;
+    b.push(x);
+    pos=bis;
+  });
+  if(pos<ende) b.push(leer(pos,ende));
+  var r=[];
+  b.forEach(function(x){
+    if(!x.gps && dauer(x)<KLEINE_LUECKE && r.length){ r[r.length-1].bis=x.bis; } else r.push(x);
+  });
+  return r;
+}
+
+function rahmenAendern(){
+  var b=zuMin(document.getElementById('beginn').value), e=zuMin(document.getElementById('ende').value);
+  if(b==null || e==null || e<=b) return;
+  var bl = tag.bloecke.filter(function(x){ return zuMin(x.bis)>b && zuMin(x.von)<e; });
+  if(!bl.length){ bl=[leer(b,e)]; }
+  else{
+    var f=bl[0]; if(zuMin(f.von)>b) bl.unshift(leer(b,zuMin(f.von))); else f.von=zuUhr(b);
+    var l=bl[bl.length-1]; if(zuMin(l.bis)<e) bl.push(leer(zuMin(l.bis),e)); else l.bis=zuUhr(e);
+  }
+  tag.bloecke=bl; tag.beginn=zuUhr(b); tag.ende=zuUhr(e);
+  merken(); zeigen(true);
+}
+
+// ===== Anzeige =====
+function zeigen(behalten){
+  if(!behalten || !tag || tag.datum!==gewaehlt) tag = tagAufbauen(gewaehlt);
+  document.getElementById('hinweis').innerHTML = DEMO
+    ? '<div class="hinweis">Beispieldaten. Öffne die Seite über deine Startseite, dann siehst du deine echten Standorte.</div>' : '';
+  tageLeiste();
+  document.getElementById('beginn').value = tag.beginn||'';
+  document.getElementById('ende').value = tag.ende||'';
+  erfassenZeigen(); notizenZeigen(); kiLeiste(); zeitleiste(); summe(); knoepfe();
+}
+
+function tagStatus(datum){
+  var t = daten.tage[datum] || lokalLesen('tr_'+datum);
+  if(t && t.abgeschlossen) return 'fertig';
+  if(besucheFuer(datum).length || (t && t.bloecke && t.bloecke.length)) return 'offen';
+  return 'leer';
+}
+
+function tageLeiste(){
+  var h='', wt=['So','Mo','Di','Mi','Do','Fr','Sa'];
+  for(var i=13;i>=0;i--){
+    var d=new Date(); d.setDate(d.getDate()-i);
+    var iso=isoDatum(d), s=tagStatus(iso);
+    if((d.getDay()===0 || d.getDay()===6) && s==='leer' && iso!==heute) continue;
+    var mark = s==='fertig'? '<span class="haken">✓</span>' : (s==='offen' && iso!==heute? '<span class="punkt"></span>':'');
+    h+='<button class="tag'+(iso===gewaehlt?' aktiv':'')+'" data-tag="'+iso+'">'+mark+
+       '<small>'+(iso===heute?'Heute':wt[d.getDay()])+'</small><b>'+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.</b></button>';
+  }
+  var el=document.getElementById('tage'); el.innerHTML=h;
+  var a=el.querySelector('.aktiv'); if(a) a.scrollIntoView({inline:'end',block:'nearest'});
+}
+
+// offen = keine Kategorie, oder Projektkategorie ohne Projekt
+function blockOffen(x){ var k=kat(x.kategorie); return !k || (k.projekt && !x.projekt) || !!x.vorschlag; }
+function unvollstaendig(x){ var k=kat(x.kategorie); return !k || (k.projekt && !x.projekt); }
+function notizenIn(x){
+  var v=zuMin(x.von), b=zuMin(x.bis);
+  return (tag.notizen||[]).filter(function(n){ var t=zuMin(n.zeit); return t>=v && t<b; });
+}
+
+function vorschlagFuer(i){
+  var x=tag.bloecke[i]; if(x.gps || x.kategorie) return null;
+  var naechster=tag.bloecke[i+1], voriger=tag.bloecke[i-1], d=dauer(x);
+  if(d>60) return null;
+  if(naechster && naechster.gps && !istFirma(naechster.gps))
+    return {kategorie:'begleitung', projekt:naechster.gps, detail:'Fahrt', text:'Fahrt zu '+kurz(naechster.gps)};
+  if(voriger && voriger.gps && !istFirma(voriger.gps) && (!naechster || (naechster.gps && istFirma(naechster.gps))))
+    return {kategorie:'begleitung', projekt:voriger.gps, detail:'Fahrt', text:'Rückfahrt von '+kurz(voriger.gps)};
+  return null;
+}
+
+function zeitleiste(){
+  var el=document.getElementById('zeitleiste');
+  if(!tag.bloecke.length){
+    el.innerHTML='<div class="leer">Für diesen Tag gibt es keine Standortmeldungen.<br>Trag oben Arbeitsbeginn und Feierabend ein, dann kannst du den Tag von Hand füllen.</div>';
+    document.getElementById('fortschritt').innerHTML='';
+    return;
+  }
+  var h='', offen=0;
+  tag.bloecke.forEach(function(x,i){
+    var k=kat(x.kategorie), kl='block', titel, unter='', oben='';
+    if(x.gps) kl+=' vorort';
+    if(k) kl+=' k-'+k.id;
+    var sprech = notizenIn(x).map(function(n){ return '<div class="sprech"><b>'+n.zeit+'</b>'+esc(n.text)+'</div>'; }).join('');
+    if(x.vorschlag && !unvollstaendig(x)){
+      kl+=' vorschlagblock'; offen++;
+      oben='<div class="kat">'+k.icon+' '+k.name+'<span class="badge">Vorschlag</span></div>';
+      titel = k.projekt? esc(kurz(x.projekt)) : esc(x.detail || k.name);
+      var tv=[]; if(k.projekt && x.detail) tv.push(esc(x.detail)); if(x.gps && x.gps!==x.projekt) tv.push('📍 '+esc(kurz(x.gps)));
+      if(tv.length) unter='<div class="unter">'+tv.join(' · ')+'</div>';
+    } else if(blockOffen(x)){
+      kl+=' offen'; offen++;
+      titel = x.gps? '📍 '+esc(kurz(x.gps)) : 'Was war hier?';
+      var v=vorschlagFuer(i);
+      if(v) unter='<span class="vorschlag" data-vorschlag="'+i+'">✓ '+esc(v.text)+'</span>';
+      else unter='<div class="unter">'+(k&&k.projekt? 'Projekt fehlt noch' : 'Tippen zum Zuordnen')+'</div>';
+    } else {
+      oben='<div class="kat">'+k.icon+' '+k.name+'</div>';
+      titel = k.projekt? esc(kurz(x.projekt)) : esc(x.detail || k.name);
+      var teile=[];
+      if(k.projekt && x.detail) teile.push(esc(x.detail));
+      if(x.gps && x.gps!==x.projekt) teile.push('📍 '+esc(kurz(x.gps)));
+      if(x.notiz) teile.push(esc(x.notiz));
+      if(teile.length) unter='<div class="unter">'+teile.join(' · ')+'</div>';
+    }
+    h+='<div class="'+kl+'" data-i="'+i+'" role="button" tabindex="0">'+
+       '<div class="uhr">'+x.von+'</div><div class="karte">'+oben+'<div class="kopf"><span class="titel">'+titel+
+       '</span><span class="dauer">'+dauerText(dauer(x))+'</span></div>'+unter+sprech+'</div></div>';
+  });
+  h+='<div class="block" style="pointer-events:none"><div class="uhr">'+tag.bloecke[tag.bloecke.length-1].bis+'</div><div></div></div>';
+  el.innerHTML=h;
+  var n=tag.bloecke.length;
+  document.getElementById('fortschritt').innerHTML = offen
+    ? '<span>'+offen+' von '+n+' noch offen</span><span class="balken"><i style="width:'+Math.round((n-offen)/n*100)+'%"></i></span>'
+    : '<span>Alles zugeordnet</span><span class="balken"><i style="width:100%"></i></span>';
+}
+
+// Minuten je Projekt und Kategorie, für Anzeige und fürs Controlling
+function auswerten(mitVorschlag){
+  var proj={}, allgemein=0, privat=0;
+  tag.bloecke.forEach(function(x){
+    var k=kat(x.kategorie); if(!k || (mitVorschlag? unvollstaendig(x) : blockOffen(x))) return;
+    var d=dauer(x);
+    if(k.id==='privat'){ privat+=d; return; }
+    if(k.id==='allgemein'){ allgemein+=d; return; }
+    if(!proj[x.projekt]) proj[x.projekt]={angebot:0,begleitung:0,nachbearbeitung:0};
+    proj[x.projekt][k.id]+=d;
+  });
+  return {proj:proj, allgemein:allgemein, privat:privat};
+}
+
+function summe(){
+  var a=auswerten(), namen=Object.keys(a.proj);
+  function ges(p){ var o=a.proj[p]; return o.angebot+o.begleitung+o.nachbearbeitung; }
+  namen.sort(function(x,y){ return ges(y)-ges(x); });
+  var max=Math.max(a.allgemein, namen.length? ges(namen[0]) : 0, 1), projektSumme=0;
+  var h='<h2>Stunden nach Projekt</h2><div class="legende"><span><i class="s1"></i>Angebot</span><span><i class="s2"></i>Begleitung</span><span><i class="s3"></i>Nachbearbeitung</span></div>';
+  if(!namen.length && !a.allgemein) h+='<div style="color:var(--grau);font-size:13px">Noch nichts zugeordnet.</div>';
+  namen.forEach(function(p){
+    var o=a.proj[p], g=ges(p); projektSumme+=g;
+    h+='<div class="zeile"><span class="name">'+esc(p)+'</span><span class="bar">'+
+       '<i class="s1" style="width:'+(o.angebot/max*100)+'%"></i><i class="s2" style="width:'+(o.begleitung/max*100)+'%"></i><i class="s3" style="width:'+(o.nachbearbeitung/max*100)+'%"></i>'+
+       '</span><span class="wert">'+stunden(g)+'</span></div>';
+  });
+  if(a.allgemein) h+='<div class="zeile"><span class="name">Allgemein / unproduktiv</span><span class="bar"><i class="sg" style="width:'+(a.allgemein/max*100)+'%"></i></span><span class="wert">'+stunden(a.allgemein)+'</span></div>';
+  h+='<div class="gesamt"><span>Arbeitszeit</span><span class="wert">'+stunden(projektSumme+a.allgemein)+' h</span></div>';
+  h+='<div class="nebenzeile"><span>davon auf Projekte</span><span class="wert">'+stunden(projektSumme)+' h</span></div>';
+  if(a.privat) h+='<div class="nebenzeile"><span>Privat (keine Arbeitszeit)</span><span class="wert">'+stunden(a.privat)+' h</span></div>';
+  document.getElementById('summe').innerHTML=h;
+}
+
+function knoepfe(){
+  var offen = tag.bloecke.filter(blockOffen).length;
+  var k=document.getElementById('abschliessen');
+  k.disabled = !tag.bloecke.length || offen>0;
+  k.textContent = offen? ('Noch '+offen+' offen') : (tag.abgeschlossen? 'Änderungen speichern' : 'Tag abschließen');
+  document.getElementById('restAllgemein').style.display = offen? '' : 'none';
+}
+
+// ===== Bearbeiten =====
+function oeffnen(i){
+  offenerBlock=i;
+  var x=tag.bloecke[i];
+  var h='<h3>'+(x.gps? '📍 '+esc(x.gps) : 'Was war hier?')+'</h3>'+
+        '<div class="zeit">'+x.von+' – '+x.bis+' · '+dauerText(dauer(x))+'</div>';
+  h+='<h4>Kategorie</h4><div class="kategorien">';
+  KATEGORIEN.forEach(function(k){
+    h+='<button class="katknopf'+(x.kategorie===k.id?' an':'')+'" data-kat="'+k.id+'">'+k.icon+' '+k.name+'<small>'+k.info+'</small></button>';
+  });
+  h+='</div>';
+  h+='<div id="projektBereich"><h4>Für welches Projekt?</h4><input class="suche" id="suche" placeholder="Baustelle oder Angebot suchen …"><div class="chips" id="projektChips"></div></div>';
+  h+='<div id="detailBereich"><h4>Was genau? (optional)</h4><div class="chips" id="detailChips"></div></div>';
+  h+='<h4>Notiz (optional)</h4><textarea id="notiz" placeholder="z. B. mit Architekt wegen Nachtrag telefoniert">'+esc(x.notiz)+'</textarea>';
+  h+='<h4>Zeit</h4><div class="zeiten"><input type="time" id="vonFeld" value="'+x.von+'"> bis <input type="time" id="bisFeld" value="'+x.bis+'"></div>';
+  if(dauer(x)>=10){
+    var mitte=zuUhr(zuMin(x.von)+Math.round(dauer(x)/2/5)*5);
+    h+='<h4>Zwischendurch war noch was anderes?</h4><div class="teilen">Teilen um <input type="time" id="teilFeld" value="'+mitte+'"><button class="klein" id="teilenKnopf">Teilen</button></div>';
+  }
+  h+='<div class="fehlt" id="fehlt"></div><button class="haupt" id="fertigKnopf">Fertig</button>';
+  document.getElementById('blattInnen').innerHTML=h;
+  bereicheZeigen();
+  document.getElementById('schleier').classList.add('offen');
+  document.getElementById('blatt').classList.add('offen');
+}
+
+function bereicheZeigen(){
+  var x=tag.bloecke[offenerBlock], k=kat(x.kategorie);
+  document.getElementById('projektBereich').style.display = (k && k.projekt)? '' : 'none';
+  document.getElementById('detailBereich').style.display = k? '' : 'none';
+  if(k && k.projekt){ var s=document.getElementById('suche'); projektChips(s?s.value:''); }
+  detailChips();
+}
+
+function projektListe(){
+  var gesehen={}, l=[];
+  function add(p){ if(p && !gesehen[p] && !istFirma(p)){ gesehen[p]=1; l.push(p); } }
+  tag.bloecke.forEach(function(x){ if(x.gps) add(x.gps); });
+  tag.bloecke.forEach(function(x){ add(x.projekt); });
+  Object.keys(daten.tage).sort().reverse().forEach(function(d){
+    (daten.tage[d].bloecke||[]).forEach(function(x){ add(x.projekt); });
+  });
+  daten.ereignisse.forEach(function(e){ add(e.baustelle_text); });
+  daten.baustellen.forEach(add);
+  return l;
+}
+
+function projektChips(filter){
+  var x=tag.bloecke[offenerBlock], f=(filter||'').trim(), fl=f.toLowerCase(), h='', n=0, exakt=false;
+  var gpsHeute={}; tag.bloecke.forEach(function(b){ if(b.gps) gpsHeute[b.gps]=1; });
+  projektListe().forEach(function(p){
+    if(p.toLowerCase()===fl) exakt=true;
+    if(fl && p.toLowerCase().indexOf(fl)<0) return;
+    if(!fl && n>=10 && x.projekt!==p) return;
+    n++;
+    h+='<button class="chip'+(x.projekt===p?' an':'')+(gpsHeute[p]?' gps':'')+'" data-proj="'+esc(p)+'">'+(gpsHeute[p]?'📍 ':'')+esc(p)+'</button>';
+  });
+  // neues Projekt, z. B. ein Angebot, das noch keine Baustelle ist
+  if(f && !exakt) h+='<button class="chip" data-proj="'+esc(f)+'">＋ „'+esc(f)+'“ übernehmen</button>';
+  document.getElementById('projektChips').innerHTML = h || '<span style="color:var(--grau);font-size:13px">Tipp den Namen ein, um ein neues Projekt anzulegen.</span>';
+}
+
+function detailChips(){
+  var x=tag.bloecke[offenerBlock], h='';
+  detailsFuer(kat(x.kategorie)).forEach(function(d){
+    h+='<button class="chip'+(x.detail===d?' an':'')+'" data-detail="'+esc(d)+'">'+esc(d)+'</button>';
+  });
+  document.getElementById('detailChips').innerHTML=h;
+}
+
+function schliessen(){
+  if(offenerBlock<0) return;
+  var x=tag.bloecke[offenerBlock], k=kat(x.kategorie);
+  var n=document.getElementById('notiz'); if(n) x.notiz=n.value.trim();
+  if(k && !k.projekt) x.projekt='';
+  if(!unvollstaendig(x)) x.vorschlag=false;
+  zeitenUebernehmen();
+  offenerBlock=-1;
+  document.getElementById('schleier').classList.remove('offen');
+  document.getElementById('blatt').classList.remove('offen');
+  merken(); zeigen(true);
+}
+
+function zeitenUebernehmen(){
+  var i=offenerBlock, x=tag.bloecke[i];
+  var v=zuMin(document.getElementById('vonFeld').value), b=zuMin(document.getElementById('bisFeld').value);
+  if(v==null||b==null||b<=v) return;
+  var vor=tag.bloecke[i-1], nach=tag.bloecke[i+1];
+  if(vor && v<=zuMin(vor.von)) v=zuMin(vor.von)+1;
+  if(nach && b>=zuMin(nach.bis)) b=zuMin(nach.bis)-1;
+  x.von=zuUhr(v); x.bis=zuUhr(b);
+  if(vor) vor.bis=x.von; else tag.beginn=x.von;
+  if(nach) nach.von=x.bis; else tag.ende=x.bis;
+}
+
+function teilen(){
+  var i=offenerBlock, x=tag.bloecke[i];
+  var m=zuMin(document.getElementById('teilFeld').value);
+  if(m==null || m<=zuMin(x.von) || m>=zuMin(x.bis)){ document.getElementById('fehlt').textContent='Die Uhrzeit muss innerhalb des Blocks liegen.'; return; }
+  var n=document.getElementById('notiz'); if(n) x.notiz=n.value.trim();
+  var neu=leer(m, zuMin(x.bis), x.gps);
+  x.bis=zuUhr(m);
+  tag.bloecke.splice(i+1,0,neu);
+  merken(); zeigen(true);
+  oeffnen(i+1);
+}
+
+// ===== Tagesprotokoll: Sprachnotizen über den Tag =====
+var aufnahme=null, stuecke=[], aufnahmeStart=0;
+
+function notizenZeigen(){
+  var l=(tag.notizen||[]).slice().sort(function(a,b){ return zuMin(a.zeit)-zuMin(b.zeit); });
+  document.getElementById('notizen').innerHTML = l.map(function(n){
+    return '<div class="notiz"><span class="t">'+n.zeit+'</span><span>'+esc(n.text)+zielTag(n.text)+'</span><button class="x" data-weg="'+esc(n.id)+'" aria-label="Notiz löschen">✕</button></div>';
+  }).join('');
+  if(!l.length) document.getElementById('notizen').innerHTML='<div style="font-size:13px;color:var(--grau);padding:6px 0">Keine Notizen an diesem Tag.</div>';
+}
+
+// ===== Ansicht 1: Erfassen =====
+var ANSICHT = (params.get('ansicht')==='abschluss' || gewaehlt!==heute) ? 'abschluss' : 'erfassen';
+function ansichtSetzen(a){
+  ANSICHT=a;
+  document.body.classList.toggle('abschluss', a==='abschluss');
+  document.getElementById('titel').textContent = a==='abschluss'? 'Tagesrückblick' : 'Mein Tag';
+  document.getElementById('untertitel').textContent = a==='abschluss'? 'wo war ich wann?' : 'kurz reinsprechen, fertig';
+  window.scrollTo(0,0);
+}
+function erfassenZeigen(){
+  if(ANSICHT!=='erfassen') return;
+  var d=new Date(), wt=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'],
+      mo=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+  document.getElementById('datumzeile').textContent = wt[d.getDay()]+', '+d.getDate()+'. '+mo[d.getMonth()];
+  // wo bin ich laut GPS?
+  var ev=daten.ereignisse.filter(function(e){ return e.ereignis!=='punkt' && isoDatum(new Date(e.zeitpunkt))===heute; })
+    .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); });
+  var ort=document.getElementById('ortkarte');
+  if(!ev.length) ort.innerHTML='<small>Standort</small>Heute noch keine Standortmeldung';
+  else{
+    var l=ev[ev.length-1], uhr=zuUhr(minAusZeitpunkt(l.zeitpunkt));
+    ort.innerHTML = l.ereignis==='enter'
+      ? '<small>Standort</small>📍 Seit '+uhr+' bei <b>'+esc(l.baustelle_text)+'</b>'
+      : '<small>Standort</small>🚐 Unterwegs seit '+uhr+' <span style="color:var(--grau)">(zuletzt '+esc(l.baustelle_text)+')</span>';
+  }
+  ort.innerHTML += '<button class="ortknopf" id="ortPruefen">📍 Wo bin ich? Ankunft / Abfahrt melden</button>';
+  // gesendete Standorte von heute in die Liste
+  var punkte=daten.ereignisse.filter(function(e){ return e.ereignis==='punkt' && isoDatum(new Date(e.zeitpunkt))===heute; });
+  // Was ist heute schon drin? Standorte, zugeordnete Zeiten und Notizen in einer Liste, neueste oben
+  var eintraege=[];
+  tag.bloecke.forEach(function(x){
+    var k=kat(x.kategorie), fertig=!unvollstaendig(x) && !x.vorschlag, auto=x.gps && !fertig;
+    if(!x.gps && !fertig) return;
+    var was = fertig ? (k.projekt? esc(kurz(x.projekt)) : esc(x.detail || (x.gps? kurz(x.gps) : k.name))) : esc(kurz(x.gps));
+    if(!fertig && !auto) return;
+    var info = fertig ? (x.perKlick? '✓ per Klick · ':'')+k.icon+' '+k.name : '📍 automatisch erkannt, abends bestätigen';
+    eintraege.push({t:zuMin(x.von), html:'<div class="eintrag'+(fertig?' fertig':'')+'"><span class="t">'+x.von+'<br>'+x.bis+'</span><span><b>'+was+'</b><small>'+info+' · '+dauerText(dauer(x))+'</small></span></div>'});
+  });
+  (tag.notizen||[]).forEach(function(x){
+    eintraege.push({t:zuMin(x.zeit)+0.5, html:'<div class="notiz"><span class="t">'+x.zeit+'</span><span>💬 '+esc(x.text)+zielTag(x.text)+'</span><button class="x" data-weg="'+esc(x.id)+'" aria-label="Notiz löschen">✕</button></div>'});
+  });
+  punkte.forEach(function(e){
+    var m=minAusZeitpunkt(e.zeitpunkt), karte=(e.lat!=null)? ' · <a href="https://www.openstreetmap.org/?mlat='+e.lat+'&mlon='+e.lng+'#map=17/'+e.lat+'/'+e.lng+'" target="_blank" rel="noopener">Karte</a>' : '';
+    eintraege.push({t:m+0.3, html:'<div class="eintrag"><span class="t">'+zuUhr(m)+'</span><span><b>'+grundText(e.grund)+'</b><small>'+(e.notiz? esc(e.notiz)+' · ':'')+(e.genauigkeit? '±'+e.genauigkeit+' m':'')+karte+'</small></span></div>'});
+  });
+  eintraege.sort(function(a,b){ return b.t-a.t; });
+  document.getElementById('notizenE').innerHTML = eintraege.length ? eintraege.map(function(e){ return e.html; }).join('')
+    : '<div class="leer2">Noch nichts. Einfach zwischendurch auf den Knopf drücken und sagen, was du machst.</div>';
+  // kurze Zusammenfassung
+  var a=auswerten(), proj=0; Object.keys(a.proj).forEach(function(p){ var o=a.proj[p]; proj+=o.angebot+o.begleitung+o.nachbearbeitung; });
+  var vorort=0; tag.bloecke.forEach(function(x){ if(x.gps && !istFirma(x.gps)) vorort+=dauer(x); });
+  var seit = tag.beginn? 'seit '+tag.beginn : '';
+  var bis = tag.bloecke.length ? dauer({von:tag.bloecke[0].von, bis:tag.bloecke[tag.bloecke.length-1].bis}) : 0;
+  var offenN = tag.bloecke.filter(blockOffen).length;
+  document.getElementById('bisher').innerHTML = tag.bloecke.length
+    ? '<div class="kz"><b>'+dauerText(bis)+'</b><small>im Dienst '+seit+'</small></div>'+
+      '<div class="kz"><b>'+dauerText(vorort)+'</b><small>auf Baustellen</small></div>'+
+      '<div class="kz"><b>'+(tag.notizen||[]).length+'</b><small>Notizen</small></div>'+
+      ((proj+a.allgemein+a.privat)? '<div class="kz"><b>'+dauerText(proj+a.allgemein+a.privat)+'</b><small>schon zugeordnet</small></div>' : '<div class="kz"><b>'+offenN+'</b><small>noch zuzuordnen</small></div>')
+    : '';
+  var av=auswerten(true), offenAuto=tag.bloecke.some(function(x){ return x.vorschlag && !unvollstaendig(x); });
+  document.getElementById('bauheute').innerHTML = baukarten(av.proj, false, 'Geht heute auf deine Baustellen'+(offenAuto? ' <small class="vorl">vorläufig, bis du abends bestätigst</small>':''));
+  // nicht abgeschickte Vortage
+  var offen=[], wk=['So','Mo','Di','Mi','Do','Fr','Sa'];
+  for(var i=13;i>=1;i--){ var t=new Date(); t.setDate(t.getDate()-i); var iso=isoDatum(t); if(tagStatus(iso)==='offen') offen.push({iso:iso, txt:wk[t.getDay()]+' '+pad(t.getDate())+'.'+pad(t.getMonth()+1)+'.'}); }
+  document.getElementById('offeneTage').innerHTML = offen.length
+    ? '<div class="offenhinweis">Noch nicht abgeschickt: '+offen.map(function(o){ return '<button data-offen="'+o.iso+'">'+o.txt+'</button>'; }).join(', ')+'</div>' : '';
+}
+
+function kiLeiste(){
+  var el=document.getElementById('kileiste'), h='';
+  var offen=tag.bloecke.filter(unvollstaendig).length, vors=tag.bloecke.filter(function(x){ return x.vorschlag && !unvollstaendig(x); }).length;
+  if((tag.notizen||[]).length && offen) h+='<button class="kiknopf" id="kiVorschlag">✨ Zeiten aus Protokoll vorschlagen</button>';
+  if(vors) h+='<button class="kiknopf" id="alleBestaetigen">✓ '+vors+' Vorschl'+(vors>1?'äge':'ag')+' passen, übernehmen</button>';
+  el.innerHTML=h;
+}
+
+function meldung(t,fehler){
+  var ms=document.querySelectorAll('.meldung');
+  for(var i=0;i<ms.length;i++){ ms[i].textContent=t||''; ms[i].className='meldung'+(fehler?' fehler':''); }
+}
+
+function jetztUhr(){ var d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+
+function notizHinzufuegen(text, zeit){
+  text=(text||'').trim(); if(!text) return;
+  if(!tag.notizen) tag.notizen=[];
+  tag.notizen.push({id:String(Date.now()), zeit:zeit, text:text});
+  // Notiz außerhalb des bisherigen Rahmens: Rahmen erweitern
+  var t=zuMin(zeit);
+  if(!tag.bloecke.length){ tag.beginn=zuUhr(t); tag.ende=zuUhr(Math.max(t+15, zuMin(jetztUhr()))); tag.bloecke=[leer(zuMin(tag.beginn),zuMin(tag.ende))]; }
+  merken(true); notizSichern(); zeigen(true);
+}
+
+function notizSichern(){
+  if(DEMO) return;
+  senden({aktion:'rueckblick_speichern', Id:tag.Id||undefined, datum:tag.datum, beginn:tag.beginn, ende:tag.ende,
+          notizen:JSON.stringify(tag.notizen||[]), bloecke: tag.bearbeitet? JSON.stringify(tag.bloecke) : '',
+          bearbeitet:!!tag.bearbeitet, abgeschlossen:!!tag.abgeschlossen})
+    .then(function(r){ var e=Array.isArray(r)? r[0] : r; if(e && e.Id){ tag.Id=e.Id; merken(true); } })
+    .catch(function(){ meldung('Notiz ist auf dem Handy gespeichert, der Server war gerade nicht erreichbar.', true); });
+}
+
+function wahrscheinlichUnsinn(t){
+  t=(t||'').trim();
+  if(t.length<4) return true;
+  var fetzen=(t.match(/\b[a-zäöü]\d+\b/gi)||[]).length;
+  return fetzen>=3;
+}
+
+function aufnahmeUmschalten(){
+  var mic=document.getElementById('mic');
+  if(aufnahme && aufnahme.state==='recording'){ aufnahme.stop(); return; }
+  if(!navigator.mediaDevices || !window.MediaRecorder){ meldung('Dieses Handy kann hier nicht aufnehmen. Bitte tippen.', true); tippfeldOeffnen(); return; }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    var mime = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+    stuecke=[]; aufnahmeStart=Date.now();
+    var zeit=jetztUhr();
+    try{ aufnahme=new MediaRecorder(stream,{mimeType:mime}); }catch(e){ aufnahme=new MediaRecorder(stream); mime=aufnahme.mimeType||mime; }
+    aufnahme.ondataavailable=function(e){ if(e.data && e.data.size) stuecke.push(e.data); };
+    aufnahme.onstop=function(){
+      stream.getTracks().forEach(function(t){ t.stop(); });
+      mic.classList.remove('nimmt'); micAnzeige(false);
+      if(Date.now()-aufnahmeStart<1200){ meldung('Das war zu kurz. Nochmal und etwas länger sprechen.', true); return; }
+      transkribieren(new Blob(stuecke,{type:mime}), mime, zeit);
+    };
+    aufnahme.start();
+    mic.classList.add('nimmt'); micAnzeige(true);
+    meldung('');
+  }).catch(function(){ meldung('Kein Zugriff aufs Mikrofon. Bitte in den Einstellungen erlauben oder tippen.', true); });
+}
+
+// ===== Vor-Ort-Check: Pop-up "Du bist an der Baustelle" =====
+// Läuft nur, solange die Seite offen ist (eine Webseite kann im Hintergrund nicht orten).
+// Bei Bauleitern meldet OwnTracks im Hintergrund, das hier ist die Ergänzung bzw. später der Weg für die Kolonne.
+var RADIUS_M = 200, ABFAHRT_M = 400;
+// Gründe, wenn man weder in der Firma noch auf einer bekannten Baustelle ist
+var GRUENDE = [
+  {id:'tanken',    name:'Tanken',                         icon:'⛽'},
+  {id:'powerhouse',name:'Powerhouse',                     icon:'🏬'},
+  {id:'material',  name:'Material / Großhandel',          icon:'🧱'},
+  {id:'baustelle', name:'Baustelle noch nicht hinterlegt',icon:'🏗️'},
+  {id:'sonstiges', name:'Sonstiges',                      icon:'✏️'}
+];
+function grundText(id){ for(var i=0;i<GRUENDE.length;i++){ if(GRUENDE[i].id===id) return GRUENDE[i].icon+' '+GRUENDE[i].name; } return '📤 Standort gesendet'; }
+function entfernung(a,b,c,d){
+  var R=6371000, r=Math.PI/180, x=(c-a)*r, y=(d-b)*r;
+  var h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function letzterStatusHeute(){
+  var ev=daten.ereignisse.filter(function(e){ return e.ereignis!=='punkt' && isoDatum(new Date(e.zeitpunkt))===heute; })
+    .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); });
+  return ev.length? ev[ev.length-1] : null;
+}
+function ortsListe(){
+  var l=[]; Object.keys(daten.info).forEach(function(n){ var i=daten.info[n]; if(i && i.lat!=null && i.lng!=null) l.push({name:n, lat:i.lat, lng:i.lng, radius:i.radius||RADIUS_M}); });
+  return l;
+}
+function abgelehnt(schluessel){ var a=lokalLesen('tr_nein_'+heute)||{}; return !!a[schluessel]; }
+function ablehnen(schluessel){ var a=lokalLesen('tr_nein_'+heute)||{}; a[schluessel]=1; lokalSchreiben('tr_nein_'+heute,a); }
+
+function vorOrtPruefen(vonHand){
+  if(!navigator.geolocation){ if(vonHand) meldung('Dieses Handy gibt keinen Standort her.', true); return; }
+  if(vonHand) meldung('Suche Standort …');
+  navigator.geolocation.getCurrentPosition(function(pos){
+    meldung('');
+    var lat=pos.coords.latitude, lng=pos.coords.longitude, gen=Math.round(pos.coords.accuracy||0);
+    var naechster=null;
+    ortsListe().forEach(function(o){ var d=entfernung(lat,lng,o.lat,o.lng); if(!naechster || d<naechster.d) naechster={name:o.name, d:d, radius:o.radius}; });
+    var status=letzterStatusHeute(), drin = status && status.ereignis==='enter' ? status.baustelle_text : null;
+    var pos2={lat:lat, lng:lng, genauigkeit:gen};
+    if(naechster && naechster.d<=naechster.radius){
+      if(drin===naechster.name){ if(vonHand) popup({art:'schon', ort:naechster.name, pos:pos2}); return; }
+      if(!vonHand && abgelehnt('enter|'+naechster.name)) return;
+      popup({art:'enter', ort:naechster.name, d:naechster.d, pos:pos2, vorher:drin});
+      return;
+    }
+    if(drin){
+      var o=null; ortsListe().forEach(function(x){ if(x.name===drin) o=x; });
+      // Baustelle ohne hinterlegten Ort: Koordinaten der eigenen Ankunftsmeldung nehmen
+      if(!o && status.lat!=null) o={lat:status.lat, lng:status.lng};
+      var weg = o ? entfernung(lat,lng,o.lat,o.lng) : 99999;
+      if(weg>ABFAHRT_M){
+        if(!vonHand && abgelehnt('leave|'+drin)) return;
+        popup({art:'leave', ort:drin, pos:pos2}); return;
+      }
+    }
+    if(vonHand) popup({art:'unbekannt', pos:pos2, naechster:naechster});
+  }, function(){
+    if(vonHand) meldung('Kein Standort. Bitte in den Einstellungen den Standort für diese Seite erlauben.', true);
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge: vonHand? 0 : 60000});
+}
+
+var popupDaten=null;
+function popup(p){
+  popupDaten=p; offenerBlock=-1;
+  var jetzt=jetztUhr(), h='';
+  if(p.art==='enter'){
+    h='<div class="quittkopf"><div class="ortpin">📍</div><h3>Du bist bei '+esc(p.ort)+'</h3><div class="zeit">'+Math.round(p.d)+' m entfernt · genau auf ±'+p.pos.genauigkeit+' m</div></div>'+
+      (p.vorher? '<div class="popinfo">Gleichzeitig wird die Abfahrt bei '+esc(p.vorher)+' eingetragen.</div>':'')+
+      '<button class="haupt" id="popJa">Ja, ich bin da · '+jetzt+'</button>'+
+      '<div style="text-align:center"><button class="textlink" id="popNein">Nein, bin nur vorbei</button></div>';
+  } else if(p.art==='leave'){
+    h='<div class="quittkopf"><div class="ortpin">🚐</div><h3>Bist du von '+esc(p.ort)+' weg?</h3><div class="zeit">Du bist nicht mehr in der Nähe</div></div>'+
+      '<button class="haupt" id="popJa">Ja, Abfahrt '+jetzt+' eintragen</button>'+
+      '<div style="text-align:center"><button class="textlink" id="popNein">Nein, bin noch da</button></div>';
+  } else if(p.art==='schon'){
+    h='<div class="quittkopf"><div class="ortpin">✓</div><h3>Du bist bei '+esc(p.ort)+'</h3><div class="zeit">Ankunft ist schon eingetragen</div></div>'+
+      '<button class="haupt" id="popWeg">Ich fahre jetzt los · '+jetzt+'</button>'+
+      '<div style="text-align:center"><button class="textlink" id="popNein">Passt so</button></div>';
+  } else {
+    // weder Firma noch bekannte Baustelle: kurz anhaken, was los ist
+    h='<div class="quittkopf"><div class="ortpin">📤</div><h3>Wo bist du gerade?</h3><div class="zeit">Weder in der Firma noch auf einer bekannten Baustelle · ±'+p.pos.genauigkeit+' m</div></div>'+
+      '<div class="gruende">'+GRUENDE.map(function(g){ return '<button class="grund" data-grund="'+g.id+'">'+g.icon+' '+g.name+'</button>'; }).join('')+'</div>'+
+      '<div id="grundExtra"></div><div class="fehlt" id="fehlt"></div>'+
+      '<button class="haupt" id="popSenden" disabled>Standort senden · '+jetzt+'</button>'+
+      '<div style="text-align:center"><button class="textlink" id="popNein">Abbrechen</button></div>';
+  }
+  document.getElementById('blattInnen').innerHTML=h;
+  document.getElementById('schleier').classList.add('offen');
+  document.getElementById('blatt').classList.add('offen');
+}
+
+function ortMelden(ereignis, ort, pos, notiz, grund){
+  var e={ereignis:ereignis, baustelle_text:ort, zeitpunkt:new Date().toISOString(), quelle:'app',
+         lat:pos? pos.lat:null, lng:pos? pos.lng:null, genauigkeit:pos? pos.genauigkeit:null, notiz:notiz||'', grund:grund||''};
+  daten.ereignisse.push(e);
+  if(!DEMO){
+    senden({aktion:'standort_melden', ereignis:ereignis, baustelle_text:ort, zeitpunkt:e.zeitpunkt,
+            lat:pos? pos.lat:null, lng:pos? pos.lng:null, genauigkeit:pos? pos.genauigkeit:null, notiz:notiz||'', grund:grund||'', quelle:'app'})
+      .catch(function(){ meldung('Meldung ist auf dem Handy, der Server war gerade nicht erreichbar.', true); });
+  }
+}
+
+function popupAntwort(id, el){
+  var p=popupDaten; if(!p) return;
+  if(id==='popJa'){
+    if(p.art==='enter'){ if(p.vorher) ortMelden('leave', p.vorher, p.pos); ortMelden('enter', p.ort, p.pos); meldung('📍 Ankunft bei '+p.ort+' eingetragen'); }
+    if(p.art==='leave'){ ortMelden('leave', p.ort, p.pos); meldung('🚐 Abfahrt bei '+p.ort+' eingetragen'); }
+  }
+  if(id==='popWeg'){ ortMelden('leave', p.ort, p.pos); meldung('🚐 Abfahrt bei '+p.ort+' eingetragen'); }
+  if(id==='popNein' && (p.art==='enter' || p.art==='leave')) ablehnen(p.art+'|'+p.ort);
+  if(id==='grund'){ p.grund=el.getAttribute('data-grund'); p.projekt=''; grundZeigen(); return; }
+  if(id==='popProj'){ p.projekt=el.getAttribute('data-popProj'); var ns=document.getElementById('neueBaustelle'); if(ns) ns.value=''; grundZeigen(); return; }
+  if(id==='popSenden'){
+    var nz=document.getElementById('popNotiz'), notiz=nz? nz.value.trim():'';
+    if(p.grund==='baustelle'){
+      var nb=document.getElementById('neueBaustelle'), name=(nb && nb.value.trim()) || p.projekt;
+      if(!name){ document.getElementById('fehlt').textContent='Bitte die Baustelle wählen oder den Namen eintippen.'; return; }
+      // als echte Ankunft buchen, mit Koordinaten, damit das Büro den Ort hinterlegen kann
+      ortMelden('enter', name, p.pos, notiz, 'baustelle');
+      meldung('📍 Ankunft bei '+name+' eingetragen. Das Büro bekommt den Ort zum Hinterlegen.');
+    } else {
+      if(p.grund==='sonstiges' && !notiz){ document.getElementById('fehlt').textContent='Bitte kurz dazuschreiben, was los ist.'; return; }
+      var st=letzterStatusHeute(); if(st && st.ereignis==='enter') ortMelden('leave', st.baustelle_text, p.pos);
+      ortMelden('punkt','',p.pos, notiz, p.grund);
+      meldung(grundText(p.grund)+' · Standort gesendet');
+    }
+  }
+  popupDaten=null; blattZu();
+  tag = tagAufbauen(gewaehlt); if(tag.bearbeitet){ /* Tag schon bearbeitet: Ereignis zählt beim nächsten Neuaufbau */ }
+  zeigen(true);
+}
+
+function grundZeigen(){
+  var p=popupDaten, el=document.getElementById('grundExtra'), h='';
+  var alle=document.querySelectorAll('[data-grund]'); for(var i=0;i<alle.length;i++) alle[i].classList.toggle('an', alle[i].getAttribute('data-grund')===p.grund);
+  var alt=document.getElementById('popNotiz'), altText=alt? alt.value : '';
+  var altNb=document.getElementById('neueBaustelle'), altNbText=altNb? altNb.value : '';
+  if(p.grund==='baustelle'){
+    h='<h4>Welche Baustelle?</h4><div class="chips">'+projektListe().slice(0,10).map(function(n){
+        return '<button class="chip'+(p.projekt===n?' an':'')+'" data-popProj="'+esc(n)+'">'+esc(n)+'</button>'; }).join('')+'</div>'+
+      '<input class="suche" id="neueBaustelle" placeholder="oder neue Baustelle eintippen" style="margin-top:8px">';
+  }
+  if(p.grund) h+='<textarea id="popNotiz" style="margin-top:8px" placeholder="'+(p.grund==='sonstiges'? 'Was ist los? z. B. Besichtigung neuer Kunde' : 'Notiz (optional)')+'"></textarea>';
+  el.innerHTML=h;
+  var neu=document.getElementById('popNotiz'); if(neu) neu.value=altText;
+  var nb=document.getElementById('neueBaustelle'); if(nb && !p.projekt) nb.value=altNbText;
+  var knopf=document.getElementById('popSenden'); knopf.disabled=!p.grund;
+  knopf.textContent = p.grund==='baustelle'? 'Ankunft eintragen · '+jetztUhr() : 'Standort senden · '+jetztUhr();
+  document.getElementById('fehlt').textContent='';
+}
+
+function zielTag(text){
+  var e=deuten(text||''); if(!e.projekt) return '';
+  return '<span class="ziel">→ 🏗️ '+esc(kurz(e.projekt))+'</span>';
+}
+function micAnzeige(an){
+  document.querySelector('#mic .ic').textContent = an? '⏹' : '🎙';
+  document.getElementById('micText').textContent = an? 'Fertig' : 'Reinsprechen';
+  document.getElementById('micHilfe').textContent = an? 'Ich höre zu … zum Beenden nochmal tippen.' : 'Was machst du gerade? Ein Satz reicht.';
+}
+function transkribieren(blob, mime, zeit){
+  if(DEMO){ meldung('Im Beispielmodus wird nicht in Text umgewandelt. Bitte tippen.', true); tippfeldOeffnen(zeit); return; }
+  meldung('Wandle in Text um …');
+  var r=new FileReader();
+  r.onload=function(){
+    var b64=String(r.result).split(',')[1];
+    fetch(SPRACH_WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({aktion:'notiz_transkribieren', token:TOKEN, audio:b64, mime:mime})})
+      .then(function(x){ if(!x.ok) throw new Error('HTTP '+x.status); return x.json(); })
+      .then(function(a){
+        if(Array.isArray(a)) a=a[0]||{};
+        var text=(a && a.text)||'';
+        if(wahrscheinlichUnsinn(text)){ meldung('Das habe ich nicht verstanden. Bitte nochmal sprechen, etwas lauter.', true); return; }
+        meldung(''); notizHinzufuegen(text, zeit);
+      })
+      .catch(function(e){ meldung('Umwandeln hat nicht geklappt ('+e.message+'). Bitte tippen.', true); tippfeldOeffnen(zeit); });
+  };
+  r.readAsDataURL(blob);
+}
+
+function tippfeldOeffnen(zeit){
+  var f=document.getElementById('tippfeld'); f.classList.add('offen');
+  document.getElementById('tippzeit').value = zeit || (tag.datum===heute? jetztUhr() : '');
+  document.getElementById('tipptext').focus();
+}
+
+// ===== Vorschlag aus GPS + Protokoll =====
+function kiVorschlagen(){
+  var knopf=document.getElementById('kiVorschlag'); if(knopf){ knopf.disabled=true; knopf.textContent='Denke nach …'; }
+  var eingabe = tag.bloecke.map(function(x){
+    return {von:x.von, bis:x.bis, gps:x.gps, fest:!unvollstaendig(x) && !x.vorschlag, kategorie:x.kategorie, projekt:x.projekt, detail:x.detail};
+  });
+  var weiter=function(ergebnis){
+    if(!vorschlagPruefen(ergebnis)){ meldung('Der Vorschlag passte nicht zum Tag. Bitte von Hand zuordnen.', true); zeigen(true); return; }
+    vorschlagAnwenden(ergebnis); meldung(''); merken(); zeigen(true);
+  };
+  if(DEMO){ setTimeout(function(){ weiter(heuristik()); }, 400); return; }
+  fetch(SPRACH_WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({aktion:'tag_vorschlagen', token:TOKEN, datum:tag.datum, bloecke:eingabe,
+      notizen:tag.notizen||[], projekte:projektListe(), kategorien:KATEGORIEN.map(function(k){ return k.id; })})})
+    .then(function(x){ if(!x.ok) throw new Error('HTTP '+x.status); return x.json(); })
+    .then(function(a){ if(Array.isArray(a)) a=a[0]||{}; weiter(a.bloecke||[]); })
+    .catch(function(e){ meldung('Vorschlag hat nicht geklappt ('+e.message+'). Ich nehme die einfache Zuordnung.', true); weiter(heuristik()); });
+}
+
+// muss lückenlos von Beginn bis Feierabend laufen und gültige Kategorien haben
+function vorschlagPruefen(l){
+  if(!l || !l.length) return false;
+  if(l[0].von!==tag.bloecke[0].von || l[l.length-1].bis!==tag.bloecke[tag.bloecke.length-1].bis) return false;
+  for(var i=0;i<l.length;i++){
+    if(zuMin(l[i].bis)<=zuMin(l[i].von)) return false;
+    if(i && l[i].von!==l[i-1].bis) return false;
+    if(l[i].kategorie && !kat(l[i].kategorie)) return false;
+  }
+  return true;
+}
+
+function vorschlagAnwenden(l){
+  var alt=tag.bloecke;
+  tag.bloecke = l.map(function(n){
+    var gleich=null;
+    alt.forEach(function(o){ if(o.von===n.von && o.bis===n.bis && !unvollstaendig(o) && !o.vorschlag) gleich=o; });
+    if(gleich) return gleich;
+    var k=kat(n.kategorie);
+    // GPS-Ort vom alten Block übernehmen, der diesen Zeitraum abdeckt
+    var gps=''; alt.forEach(function(o){ if(o.gps && zuMin(o.von)<=zuMin(n.von) && zuMin(o.bis)>=zuMin(n.bis)) gps=o.gps; });
+    return {von:n.von, bis:n.bis, gps:gps, kategorie:k? k.id:'', projekt:(k && k.projekt)? (n.projekt||''):'',
+            detail:n.detail||'', notiz:n.notiz||'', vorschlag:!!k};
+  });
+}
+
+// einfache Deutung einer Notiz: Kategorie, Projekt, Feinangabe
+function deuten(text){
+  var projekte=projektListe();
+    var t=text.toLowerCase(), e={kategorie:'', projekt:'', detail:''};
+    if(/pause|mittag|einkauf|kind|arzt|privat/.test(t)) e.kategorie='privat';
+    else if(/angebot|kalkul|besichtig|anfrage/.test(t)) e.kategorie='angebot';
+    else if(/aufma|rechnung|nachtrag|abrechn|abnahme/.test(t)) e.kategorie='nachbearbeitung';
+    else if(/baustelle|vor ort|material|besprech|kolonne/.test(t)) e.kategorie='begleitung';
+    projekte.forEach(function(p){
+      if(e.projekt) return;
+      p.split(/[\s,.\/-]+/).forEach(function(w){ if(w.length>=4 && t.indexOf(w.toLowerCase())>=0) e.projekt=p; });
+    });
+    if(e.projekt && !e.kategorie) e.kategorie='begleitung';
+    if(!e.projekt && e.kategorie && kat(e.kategorie).projekt) e.kategorie='allgemein';
+    if(!e.kategorie && /mail|büro|buero|telefon/.test(t)) e.kategorie='allgemein';
+    if(/telefon|angerufen/.test(t)) e.detail='Telefonat'; else if(/fahrt|gefahren/.test(t)) e.detail='Fahrt';
+    else if(/kalkul/.test(t)) e.detail='Kalkulation'; else if(/aufma/.test(t)) e.detail='Aufmaß'; else if(/rechnung/.test(t)) e.detail='Rechnung';
+    else if(/pause/.test(t)) e.detail='Pause'; else if(/mail/.test(t)) e.detail=(e.kategorie==='allgemein'?'Mails / Büro':'Mails / Schriftverkehr');
+    if(e.detail && e.kategorie && detailsFuer(kat(e.kategorie)).indexOf(e.detail)<0) e.detail='';
+    return e;
+}
+
+// einfache Zuordnung ohne KI: Stichwörter und Projektnamen aus den Notizen
+function heuristik(){
+  var projekte=projektListe(), r=[];
+  tag.bloecke.forEach(function(x,i){
+    if(!unvollstaendig(x) && !x.vorschlag){ r.push({von:x.von,bis:x.bis,kategorie:x.kategorie,projekt:x.projekt,detail:x.detail}); return; }
+    var ns=notizenIn(x).sort(function(a,b){ return zuMin(a.zeit)-zuMin(b.zeit); });
+    var hatHinweis=ns.some(function(n){ return deuten(n.text).kategorie; });
+    // automatisch erkannter Baustellenbesuch ohne andere Notiz: Vorbelegung behalten
+    if(x.vorschlag && !unvollstaendig(x) && !hatHinweis){ r.push({von:x.von,bis:x.bis,kategorie:x.kategorie,projekt:x.projekt,detail:x.detail}); return; }
+    var fahrt=vorschlagFuer(i);
+    if(fahrt && !ns.some(function(n){ return deuten(n.text).kategorie; })){
+      r.push({von:x.von,bis:x.bis,kategorie:fahrt.kategorie,projekt:fahrt.projekt,detail:fahrt.detail}); return;
+    }
+    var stuecke=[{von:x.von, e:null}];
+    ns.forEach(function(n){
+      var e=deuten(n.text); if(!e.kategorie) return;
+      var l=stuecke[stuecke.length-1];
+      if(!l.e){ l.e=e; return; }
+      if(l.e.kategorie===e.kategorie && l.e.projekt===e.projekt) return;
+      var t=zuMin(n.zeit);
+      if(t-zuMin(l.von)>=5 && zuMin(x.bis)-t>=5) stuecke.push({von:n.zeit, e:e});
+    });
+    stuecke.forEach(function(s,i){
+      var bis = stuecke[i+1]? stuecke[i+1].von : x.bis;
+      r.push({von:s.von, bis:bis, kategorie:s.e? s.e.kategorie:'', projekt:s.e? s.e.projekt:'', detail:s.e? s.e.detail:''});
+    });
+  });
+  return r;
+}
+
+// Karten je Baustelle: heute gebucht + Stand Bauleitung gegen Soll
+function baukarten(proj, gebucht, ueberschrift){
+  var namen=Object.keys(proj).filter(function(p){ var o=proj[p]; return o.angebot+o.begleitung+o.nachbearbeitung>0; });
+  if(!namen.length) return '';
+  namen.sort(function(x,y){ var a=proj[x], b=proj[y]; return (b.angebot+b.begleitung+b.nachbearbeitung)-(a.angebot+a.begleitung+a.nachbearbeitung); });
+  var h='<h3 class="bauh">'+ueberschrift+'</h3>';
+  namen.forEach(function(p){
+    var o=proj[p], heuteMin=o.angebot+o.begleitung+o.nachbearbeitung, info=daten.info[p]||{};
+    var teile=[]; if(o.angebot) teile.push('Angebot '+stunden(o.angebot)); if(o.begleitung) teile.push('Begleitung '+stunden(o.begleitung)); if(o.nachbearbeitung) teile.push('Nachbearbeitung '+stunden(o.nachbearbeitung));
+    var stand='';
+    if(info.ist!=null || info.soll!=null){
+      var ist=(info.ist||0) + heuteMin/60, soll=info.soll;
+      if(soll){
+        var pz=Math.min(100, ist/soll*100), vorher=Math.min(100,(info.ist||0)/soll*100), drueber=ist>soll;
+        stand='<div class="baubar'+(drueber?' drueber':'')+'"><i class="alt" style="width:'+vorher+'%"></i><i class="neu" style="width:'+Math.max(0,pz-vorher)+'%"></i></div>'+
+              '<div class="baustand">Bauleitung '+ist.toFixed(1).replace('.',',')+' von '+String(soll).replace('.',',')+' h'+(drueber?' · <b>über Soll</b>':'')+'</div>';
+      } else stand='<div class="baustand">Bauleitung bisher '+ist.toFixed(1).replace('.',',')+' h (noch kein Soll hinterlegt)</div>';
+    }
+    h+='<div class="baukarte'+(gebucht?' gebucht':'')+'"><div class="baukopf"><span class="bauname">🏗️ '+esc(p)+'</span><span class="plus">+'+stunden(heuteMin)+' h</span></div>'+
+       '<div class="bauteile">'+teile.join(' · ')+'</div>'+stand+'</div>';
+  });
+  return h;
+}
+
+function quittung(){
+  var a=auswerten(), ges=a.allgemein; Object.keys(a.proj).forEach(function(p){ var o=a.proj[p]; ges+=o.angebot+o.begleitung+o.nachbearbeitung; });
+  var h='<div class="quittkopf"><div class="haken-gross">✓</div><h3>Dein Tag ist angekommen</h3><div class="zeit">'+stunden(ges)+' h Arbeitszeit gebucht</div></div>';
+  h+=baukarten(a.proj, true, 'Gebucht auf');
+  if(a.allgemein) h+='<div class="baukarte" style="border-left-color:var(--k-allgemein)"><div class="baukopf"><span class="bauname">🗂️ Allgemein / unproduktiv</span><span class="plus">+'+stunden(a.allgemein)+' h</span></div></div>';
+  if(a.privat) h+='<div class="nebenzeile" style="margin-top:8px"><span>Privat, nicht gezählt</span><span class="wert">'+stunden(a.privat)+' h</span></div>';
+  h+='<button class="haupt" id="quittFertig">Feierabend 👍</button>';
+  offenerBlock=-1;
+  document.getElementById('blattInnen').innerHTML=h;
+  document.getElementById('schleier').classList.add('offen');
+  document.getElementById('blatt').classList.add('offen');
+}
+
+// ===== Speichern =====
+function merken(nurNotiz){
+  if(!nurNotiz) tag.bearbeitet=true;
+  tag.geaendert=Date.now();
+  lokalSchreiben('tr_'+tag.datum, tag);
+}
+
+function zusammenfassung(){
+  // eine Zeile je Projekt und Kategorie, direkt fürs Baustellencontrolling
+  var a=auswerten(), z=[];
+  Object.keys(a.proj).forEach(function(p){
+    ['angebot','begleitung','nachbearbeitung'].forEach(function(k){
+      if(a.proj[p][k]) z.push({projekt:p, kategorie:k, minuten:a.proj[p][k]});
+    });
+  });
+  if(a.allgemein) z.push({projekt:'', kategorie:'allgemein', minuten:a.allgemein});
+  if(a.privat) z.push({projekt:'', kategorie:'privat', minuten:a.privat});
+  return z;
+}
+
+function abschliessen(){
+  var k=document.getElementById('abschliessen'); k.disabled=true;
+  var a=auswerten(), arbeit=a.allgemein;
+  Object.keys(a.proj).forEach(function(p){ var o=a.proj[p]; arbeit+=o.angebot+o.begleitung+o.nachbearbeitung; });
+  tag.abgeschlossen=true; merken();
+  if(DEMO){
+    daten.tage[tag.datum]=JSON.parse(JSON.stringify(tag));
+    setStatus('Gespeichert ✓ (Beispielmodus, nur auf diesem Gerät)','ok'); zeigen(true); quittung(); return;
+  }
+  setStatus('Speichere …');
+  senden({aktion:'rueckblick_speichern', Id:tag.Id||undefined, datum:tag.datum, beginn:tag.beginn, ende:tag.ende,
+          arbeitszeit_min:arbeit, privat_min:a.privat, bloecke:JSON.stringify(tag.bloecke),
+          notizen:JSON.stringify(tag.notizen||[]), bearbeitet:true,
+          zusammenfassung:zusammenfassung(), abgeschlossen:true})
+    .then(function(r){
+      var e=Array.isArray(r)? r[0] : r;
+      if(e && e.Id) tag.Id=e.Id;
+      // n8n kann den neuen Stand je Baustelle mitschicken: [{projekt, ist_bauleitung_h, soll_bauleitung_h}]
+      // ist_bauleitung_h dann OHNE den heutigen Tag, damit die Karte "+heute" richtig zeigt
+      if(e && e.baustellen) liste(e.baustellen).forEach(function(b){ daten.info[b.projekt]={soll:zahl(b.soll_bauleitung_h), ist:zahl(b.ist_bauleitung_h)}; });
+      daten.tage[tag.datum]=JSON.parse(JSON.stringify(tag));
+      merken(); setStatus('Gespeichert ✓','ok'); zeigen(true); quittung();
+    })
+    .catch(function(e){
+      tag.abgeschlossen=false; merken();
+      setStatus('Speichern hat nicht geklappt ('+e.message+'). Dein Stand ist auf dem Handy gesichert, bitte nochmal versuchen.','fehler');
+      zeigen(true);
+    });
+}
+function setStatus(t,art){ var s=document.getElementById('status'); s.textContent=t; s.className='status'+(art?' '+art:''); }
+
+// ===== Ereignisse =====
+document.getElementById('tage').addEventListener('click',function(e){
+  var b=e.target.closest('[data-tag]'); if(!b) return;
+  gewaehlt=b.getAttribute('data-tag'); setStatus(''); zeigen();
+});
+document.getElementById('zeitleiste').addEventListener('click',function(e){
+  var v=e.target.closest('[data-vorschlag]');
+  if(v){
+    var i=+v.getAttribute('data-vorschlag'), s=vorschlagFuer(i);
+    if(s){ var x=tag.bloecke[i]; x.kategorie=s.kategorie; x.projekt=s.projekt; x.detail=s.detail; merken(); zeigen(true); }
+    return;
+  }
+  var b=e.target.closest('[data-i]'); if(b) oeffnen(+b.getAttribute('data-i'));
+});
+document.getElementById('blattInnen').addEventListener('click',function(e){
+  if(e.target.id==='quittFertig'){ blattZu(); return; }
+  if(popupDaten){
+    var pk=e.target.closest('#popJa,#popNein,#popWeg,#popSenden,[data-grund],[data-popProj]');
+    if(pk) popupAntwort(pk.id || (pk.hasAttribute('data-grund')? 'grund' : 'popProj'), pk);
+    return;
+  }
+  var x=tag.bloecke[offenerBlock]; if(!x) return;
+  var k=e.target.closest('[data-kat]');
+  if(k){
+    var neu=k.getAttribute('data-kat'), alt=kat(x.kategorie);
+    x.kategorie=neu;
+    if(detailsFuer(kat(neu)).indexOf(x.detail)<0) x.detail='';
+    if(kat(neu).projekt && !x.projekt && x.gps && !istFirma(x.gps)) x.projekt=x.gps;
+    var alle=this.querySelectorAll('[data-kat]'); for(var i=0;i<alle.length;i++) alle[i].classList.toggle('an', alle[i]===k);
+    document.getElementById('fehlt').textContent='';
+    bereicheZeigen(); return;
+  }
+  var p=e.target.closest('[data-proj]');
+  if(p){ x.projekt=p.getAttribute('data-proj'); var s=document.getElementById('suche'); if(s) s.value=''; projektChips(''); document.getElementById('fehlt').textContent=''; return; }
+  var d=e.target.closest('[data-detail]');
+  if(d){ var w=d.getAttribute('data-detail'); x.detail = x.detail===w? '' : w; detailChips(); return; }
+  if(e.target.id==='teilenKnopf'){ teilen(); return; }
+  if(e.target.id==='fertigKnopf'){
+    var kk=kat(x.kategorie);
+    if(kk && kk.projekt && !x.projekt){ document.getElementById('fehlt').textContent='Bitte noch ein Projekt wählen, damit die Zeit ins Baustellencontrolling geht.'; return; }
+    schliessen(); return;
+  }
+});
+document.getElementById('blattInnen').addEventListener('input',function(e){
+  if(e.target.id==='suche') projektChips(e.target.value);
+});
+document.getElementById('schleier').addEventListener('click',function(){ if(popupDaten){ popupDaten=null; blattZu(); return; } if(offenerBlock<0) blattZu(); else schliessen(); });
+document.addEventListener('click',function(e){
+  if(e.target && e.target.id==='ortPruefen') vorOrtPruefen(true);
+});
+function blattZu(){ document.getElementById('schleier').classList.remove('offen'); document.getElementById('blatt').classList.remove('offen'); }
+document.getElementById('beginn').addEventListener('change',rahmenAendern);
+document.getElementById('ende').addEventListener('change',rahmenAendern);
+document.getElementById('abschliessen').addEventListener('click',abschliessen);
+document.getElementById('restAllgemein').addEventListener('click',function(){
+  tag.bloecke.forEach(function(x){ if(unvollstaendig(x)){ x.kategorie='allgemein'; x.projekt=''; x.vorschlag=false; } });
+  merken(); zeigen(true);
+});
+
+document.getElementById('mic').addEventListener('click',aufnahmeUmschalten);
+document.getElementById('tippen').addEventListener('click',function(){
+  var f=document.getElementById('tippfeld');
+  if(f.classList.contains('offen')) f.classList.remove('offen'); else tippfeldOeffnen();
+});
+document.getElementById('tippSpeichern').addEventListener('click',function(){
+  var text=document.getElementById('tipptext').value, zeit=document.getElementById('tippzeit').value;
+  if(!text.trim()){ meldung('Bitte erst etwas eintippen.', true); return; }
+  if(!zeit){ meldung('Bitte die Uhrzeit angeben, wann das war.', true); return; }
+  document.getElementById('tipptext').value=''; document.getElementById('tippfeld').classList.remove('offen');
+  meldung(''); notizHinzufuegen(text, zeit);
+});
+document.addEventListener('click',function(e){
+  var o=e.target.closest('[data-offen]');
+  if(o){ gewaehlt=o.getAttribute('data-offen'); ansichtSetzen('abschluss'); setStatus(''); zeigen(); }
+});
+document.getElementById('zumAbschluss').addEventListener('click',function(){ ansichtSetzen('abschluss'); zeigen(true); });
+document.getElementById('zurueck').addEventListener('click',function(){ gewaehlt=heute; ansichtSetzen('erfassen'); meldung(''); zeigen(); });
+document.getElementById('schnellOeffnen').addEventListener('click',function(){
+  var f=document.getElementById('schnellFeld'); f.classList.toggle('offen');
+  if(f.classList.contains('offen')) document.getElementById('schnelltext').focus();
+});
+document.getElementById('schnellSpeichern').addEventListener('click',function(){
+  var t=document.getElementById('schnelltext').value;
+  if(!t.trim()){ meldung('Bitte erst etwas eintippen.', true); return; }
+  document.getElementById('schnelltext').value=''; document.getElementById('schnellFeld').classList.remove('offen');
+  meldung(''); notizHinzufuegen(t, jetztUhr());
+});
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-weg]'); if(!b) return;
+  var id=b.getAttribute('data-weg');
+  tag.notizen=(tag.notizen||[]).filter(function(n){ return n.id!==id; });
+  merken(true); notizSichern(); zeigen(true);
+});
+document.getElementById('kileiste').addEventListener('click',function(e){
+  if(e.target.id==='kiVorschlag') kiVorschlagen();
+  if(e.target.id==='alleBestaetigen'){ tag.bloecke.forEach(function(x){ if(!unvollstaendig(x)) x.vorschlag=false; }); merken(); zeigen(true); }
+});
+
+// ===== Beispieldaten =====
+function demoDaten(){
+  function ev(tageZurueck, uhr, ereignis, ort){
+    var d=new Date(); d.setDate(d.getDate()-tageZurueck);
+    var p=uhr.split(':'); d.setHours(+p[0],+p[1],0,0);
+    return {ereignis:ereignis, baustelle_text:ort, zeitpunkt:d.toISOString()};
+  }
+  var F='Firma Reisertstraße', K='Kita Sonnenschein Siegburg', R='Rathaus Lohmar', M='MFH Frankfurter Str. Hennef';
+  var plan = [
+    [0,[['06:58','enter',F],['07:41','leave',F],['08:09','enter',K],['09:52','leave',K],['10:20','enter',M],['11:05','leave',M]]],
+    [1,[['07:05','enter',F],['07:48','leave',F],['08:15','enter',K],['10:40','leave',K],['10:44','enter',K],['11:30','leave',K],
+        ['12:05','enter',R],['13:10','leave',R],['14:02','enter',F],['16:45','leave',F]]],
+    [2,[['07:12','enter',F],['09:30','leave',F],['10:05','enter',R],['12:00','leave',R],['13:20','enter',F],['16:10','leave',F]]],
+    [3,[['06:50','enter',F],['08:00','leave',F],['08:30','enter',M],['11:15','leave',M],['12:30','enter',F],['15:55','leave',F]]]
+  ];
+  daten.ereignisse=[];
+  var jetztMs=Date.now();
+  plan.forEach(function(t){ t[1].forEach(function(e){ var x=ev(t[0],e[0],e[1],e[2]); if(new Date(x.zeitpunkt).getTime()<=jetztMs) daten.ereignisse.push(x); }); });
+  daten.info={}; daten.info[F]={lat:50.7770, lng:7.2770}; daten.info[K]={soll:60, ist:38.5, lat:50.7998, lng:7.2075}; daten.info[R]={soll:24, ist:22.8, lat:50.8395, lng:7.2149}; daten.info[M]={soll:40, ist:12, lat:50.7756, lng:7.2830}; daten.info['Wohnanlage Siegaue Bonn']={soll:8, ist:2};
+  daten.baustellen=[K,R,M,'Schule Am Burgweg Eitorf','Wohnanlage Siegaue Bonn','Praxis Dr. Weber Troisdorf','Bürohaus Mittelstraße Sankt Augustin'];
+  // Sprachnotizen von gestern, wie sie über den Tag eingesprochen wurden
+  var d1=new Date(); d1.setDate(d1.getDate()-1); var iso1=isoDatum(d1);
+  if(!lokalLesen('tr_'+iso1)){
+    daten.tage[iso1]={datum:iso1, bloecke:[], bearbeitet:false, notizen:[
+      {id:'d1',zeit:'07:12',text:'Mit Markus Material für die Kita durchgesprochen und Kolonne eingeteilt'},
+      {id:'d2',zeit:'13:25',text:'Auf dem Rückweg mit Uli telefoniert wegen Rechnung Rathaus Lohmar'},
+      {id:'d3',zeit:'14:05',text:'Angebot Wohnanlage Siegaue kalkuliert'},
+      {id:'d4',zeit:'15:40',text:'Mails und Wochenplanung'}
+    ]};
+  }
+  var d3=new Date(); d3.setDate(d3.getDate()-3); var iso3=isoDatum(d3);
+  if(!lokalLesen('tr_'+iso3)){
+    daten.tage[iso3]={datum:iso3,abgeschlossen:true,beginn:'06:50',ende:'15:55',bloecke:[
+      {von:'06:50',bis:'08:00',gps:F,kategorie:'allgemein',projekt:'',detail:'Mails / Büro',notiz:'Wochenplanung'},
+      {von:'08:00',bis:'08:30',gps:'',kategorie:'begleitung',projekt:M,detail:'Fahrt',notiz:''},
+      {von:'08:30',bis:'11:15',gps:M,kategorie:'begleitung',projekt:M,detail:'Termin vor Ort',notiz:''},
+      {von:'11:15',bis:'12:30',gps:'',kategorie:'nachbearbeitung',projekt:'Schule Am Burgweg Eitorf',detail:'Telefonat',notiz:'Architekt wegen Nachtrag'},
+      {von:'12:30',bis:'13:00',gps:F,kategorie:'privat',projekt:'',detail:'Pause',notiz:''},
+      {von:'13:00',bis:'15:55',gps:F,kategorie:'angebot',projekt:'Wohnanlage Siegaue Bonn',detail:'Kalkulation',notiz:''}
+    ]};
+  }
+}
+
+ansichtSetzen(ANSICHT);
+laden();
+function autoCheck(){
+  if(ANSICHT!=='erfassen' || gewaehlt!==heute) return;
+  if(params.get('ort')==='demo'){ setTimeout(function(){ vorOrtPruefen(false); }, 600); return; }
+  if(navigator.permissions && navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(function(r){ if(r.state==='granted') vorOrtPruefen(false); }).catch(function(){});
+  }
+}
+setTimeout(autoCheck, 800);
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') autoCheck(); });
+</script>
+</body>
+</html>
