@@ -375,6 +375,9 @@ const GRUPPEN = [
    Vorarbeiter bleibt absichtlich leer, bis das nachgeholt wird.
    ========================================================================= */
 const KACHELN = [
+  {gruppe:'buero',datei:'chef.html',icon:'haken',name:'Aufgaben',
+   text:'Heute, Woche, schnell was notieren',
+   rollen:['chef']},
   // --- Baustelle ---
   {gruppe:'baustelle',datei:'bautagebuch.html',icon:'kamera',name:'Bautagebuch',
    text:'Sprachmemo, Fotos, Protokoll — alles in einem',
@@ -413,11 +416,8 @@ const KACHELN = [
   {gruppe:'buero',datei:'https://info.ichbindermaler.de/videofreigabe',icon:'haken',
    name:'Videofreigabe',text:'Freigabestatus der Kundenvideos',
    rollen:['buero','chef']},
-  {gruppe:'buero',datei:'zeiterfassung.html',icon:'uhr',name:'Zeiterfassung',
-   text:'Start, Ende, Tag per Sprache erzählen und nachtragen',
-   rollen:['chef','meister']},
-  {gruppe:'buero',datei:'chef.html',icon:'diagramm',name:'Chef-App',
-   text:'Aufgaben, Ideen, Termine, Zeiterfassung und alle Tools auf einen Blick',
+  {gruppe:'buero',datei:'tagesrueckblick.html',icon:'pin',name:'Mein Tag',
+   text:'Reinsprechen, Standort melden, abends Zeiten auf die Baustellen buchen',marke:'arbeit',
    rollen:['chef']},
   {gruppe:'buero',datei:'controlling.html',icon:'diagramm',name:'Controlling & Baustellen',
    text:'Zahlen und laufende Baustellen auf einen Blick',basis:'buero',marke:'arbeit',
@@ -1050,7 +1050,9 @@ async function start(){
   const token = tokenErmitteln();
   try{
     const person = await mitarbeiterLaden(token);
-    if (person && person.rolle === 'chef' && !/[?&]alt=1/.test(location.search) && !/[?&]vorschau/.test(location.search)){
+    // Chef am Desktop direkt in die Chef-App, am Handy bleibt die Startseite
+    if (person && person.rolle === 'chef' && window.matchMedia && window.matchMedia('(min-width:900px)').matches &&
+        !/[?&]alt=1/.test(location.search) && !/[?&]vorschau/.test(location.search)){
       location.replace('chef.html');
       return;
     }
