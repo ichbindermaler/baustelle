@@ -428,6 +428,8 @@ function tagAufbauen(datum){
   if(besuche.length){
     var letzter = besuche[besuche.length-1];
     ende = letzter.bis!=null? letzter.bis : (datum===heute? jetztMin : Math.max(letzter.von+60, 16*60));
+    // heute läuft der Tag bis jetzt weiter, auch wenn man gerade nirgends angemeldet ist
+    if(datum===heute) ende = Math.max(ende, jetztMin);
   }
   // Ohne GPS, aber mit Notizen: Rahmen aus den Notizen ableiten
   if(beginn==null && notizen.length){
@@ -518,9 +520,13 @@ function tageLeiste(){
 // offen = keine Kategorie, oder Projektkategorie ohne Projekt
 function blockOffen(x){ var k=kat(x.kategorie); return !k || (k.projekt && !x.projekt) || !!x.vorschlag; }
 function unvollstaendig(x){ var k=kat(x.kategorie); return !k || (k.projekt && !x.projekt); }
+function punkteAlsNotizen(){
+  return daten.ereignisse.filter(function(e){ return e.ereignis==='punkt' && isoDatum(new Date(e.zeitpunkt))===tag.datum; })
+    .map(function(e){ return {id:'p'+e.zeitpunkt, zeit:zuUhr(minAusZeitpunkt(e.zeitpunkt)), text:grundText(e.grund)+(e.notiz? ': '+e.notiz : ''), punkt:true}; });
+}
 function notizenIn(x){
-  var v=zuMin(x.von), b=zuMin(x.bis);
-  return (tag.notizen||[]).filter(function(n){ var t=zuMin(n.zeit); return t>=v && t<b; });
+  var v=zuMin(x.von), b=zuMin(x.bis), letzter = tag.bloecke.length && tag.bloecke[tag.bloecke.length-1]===x;
+  return (tag.notizen||[]).concat(punkteAlsNotizen()).filter(function(n){ var t=zuMin(n.zeit); return t>=v && (t<b || (letzter && t===b)); });
 }
 
 function vorschlagFuer(i){
@@ -812,7 +818,7 @@ function erfassenZeigen(){
 function kiLeiste(){
   var el=document.getElementById('kileiste'), h='';
   var offen=tag.bloecke.filter(unvollstaendig).length, vors=tag.bloecke.filter(function(x){ return x.vorschlag && !unvollstaendig(x); }).length;
-  if((tag.notizen||[]).length && offen) h+='<button class="kiknopf" id="kiVorschlag">✨ Zeiten aus Protokoll vorschlagen</button>';
+  if(((tag.notizen||[]).length || punkteAlsNotizen().length) && offen) h+='<button class="kiknopf" id="kiVorschlag">✨ Zeiten aus Protokoll vorschlagen</button>';
   if(vors) h+='<button class="kiknopf" id="alleBestaetigen">✓ '+vors+' Vorschl'+(vors>1?'äge':'ag')+' passen, übernehmen</button>';
   el.innerHTML=h;
 }
@@ -878,8 +884,8 @@ function aufnahmeUmschalten(){
 var RADIUS_M = 200, ABFAHRT_M = 400;
 // Gründe, wenn man weder in der Firma noch auf einer bekannten Baustelle ist
 var GRUENDE = [
+  {id:'privat',    name:'Privat',                         icon:'🏠'},
   {id:'tanken',    name:'Tanken',                         icon:'⛽'},
-  {id:'powerhouse',name:'Powerhouse',                     icon:'🏬'},
   {id:'material',  name:'Material / Großhandel',          icon:'🧱'},
   {id:'baustelle', name:'Baustelle noch nicht hinterlegt',icon:'🏗️'},
   {id:'sonstiges', name:'Sonstiges',                      icon:'✏️'}
@@ -1118,8 +1124,9 @@ function deuten(text){
     });
     if(e.projekt && !e.kategorie) e.kategorie='begleitung';
     if(!e.projekt && e.kategorie && kat(e.kategorie).projekt) e.kategorie='allgemein';
-    if(!e.kategorie && /mail|büro|buero|telefon/.test(t)) e.kategorie='allgemein';
-    if(/telefon|angerufen/.test(t)) e.detail='Telefonat'; else if(/fahrt|gefahren/.test(t)) e.detail='Fahrt';
+    if(!e.kategorie && /mail|büro|buero|telefon|tank|großhandel|grosshandel/.test(t)) e.kategorie='allgemein';
+    if(/telefon|angerufen/.test(t)) e.detail='Telefonat'; else if(/fahrt|gefahren|tank/.test(t)) e.detail='Fahrt';
+    else if(/großhandel|grosshandel/.test(t)) e.detail='Material / Lager';
     else if(/kalkul/.test(t)) e.detail='Kalkulation'; else if(/aufma/.test(t)) e.detail='Aufmaß'; else if(/rechnung/.test(t)) e.detail='Rechnung';
     else if(/pause/.test(t)) e.detail='Pause'; else if(/mail/.test(t)) e.detail=(e.kategorie==='allgemein'?'Mails / Büro':'Mails / Schriftverkehr');
     if(e.detail && e.kategorie && detailsFuer(kat(e.kategorie)).indexOf(e.detail)<0) e.detail='';

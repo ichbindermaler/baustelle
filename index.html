@@ -379,6 +379,10 @@ const KACHELN = [
    text:'Heute, Woche, schnell was notieren',
    rollen:['chef']},
   // --- Baustelle ---
+  // Mein Tag bewusst ganz oben in der ersten Gruppe, damit es bei Chef und Meister direkt sichtbar ist
+  {gruppe:'baustelle',datei:'tagesrueckblick.html',icon:'pin',name:'Mein Tag',
+   text:'Reinsprechen, Standort melden, abends Zeiten auf die Baustellen buchen',marke:'arbeit',
+   rollen:['chef','meister']},
   {gruppe:'baustelle',datei:'bautagebuch.html',icon:'kamera',name:'Bautagebuch',
    text:'Sprachmemo, Fotos, Protokoll — alles in einem',
    rollen:['azubi','geselle','buero','chef','helfer']},
@@ -416,9 +420,7 @@ const KACHELN = [
   {gruppe:'buero',datei:'https://info.ichbindermaler.de/videofreigabe',icon:'haken',
    name:'Videofreigabe',text:'Freigabestatus der Kundenvideos',
    rollen:['buero','chef']},
-  {gruppe:'buero',datei:'tagesrueckblick.html',icon:'pin',name:'Mein Tag',
-   text:'Reinsprechen, Standort melden, abends Zeiten auf die Baustellen buchen',marke:'arbeit',
-   rollen:['chef']},
+
   {gruppe:'buero',datei:'controlling.html',icon:'diagramm',name:'Controlling & Baustellen',
    text:'Zahlen und laufende Baustellen auf einen Blick',basis:'buero',marke:'arbeit',
    rollen:['meister','chef','inhaber']},
