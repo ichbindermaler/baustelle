@@ -381,16 +381,23 @@ const GRUPPEN = [
 // fehlt:true = die Seite gibt es noch nicht (Fehler 404). Die Kachel ist dann in den
 // Ansichten aus GESPERRT_ROLLEN grau und nicht anklickbar.
 // Sobald die Seite hochgeladen ist: einfach "fehlt:true," in der Zeile löschen.
-const GESPERRT_ROLLEN = ['chef'];
+const GESPERRT_ROLLEN = ['chef','meister'];
+
+// Testumfeld: Diese Rollen sehen unten zusätzlich alle übrigen Kacheln zum Ausprobieren.
+// "ohne" = bleibt trotzdem verborgen (persönliche Chef-Seiten und Finanzen).
+const TESTUMFELD = {
+  // Vorübergehend: zum Zurückstellen nur die folgende Zeile löschen
+  meister:{ohne:['chef.html','tagesrueckblick.html','kontouebersicht.html','depotuebersicht.html']}
+};
 const KACHELN = [
   {gruppe:'buero',datei:'chef.html',icon:'haken',name:'Aufgaben',
    text:'Heute, Woche, schnell was notieren',
    rollen:['chef']},
   // --- Baustelle ---
-  // Mein Tag bewusst ganz oben in der ersten Gruppe, damit es bei Chef und Meister direkt sichtbar ist
+  // Mein Tag bewusst ganz oben in der ersten Gruppe, damit es beim Chef direkt sichtbar ist
   {gruppe:'baustelle',datei:'tagesrueckblick.html',icon:'pin',name:'Mein Tag',
    text:'Reinsprechen, Standort melden, abends Zeiten auf die Baustellen buchen',marke:'arbeit',
-   rollen:['chef','meister']},
+   rollen:['chef']},
   {gruppe:'baustelle',datei:'bautagebuch.html',icon:'kamera',name:'Bautagebuch',
    text:'Sprachmemo, Fotos, Protokoll — alles in einem',
    rollen:['azubi','geselle','buero','chef','helfer']},
@@ -418,13 +425,13 @@ const KACHELN = [
    rollen:['meister','buero','chef']},
   {gruppe:'buero',datei:'baustellen-pflege.html',icon:'liste',name:'Baustellenpflege',
    text:'Baustellen anlegen und pflegen',basis:'buero',
-   rollen:['buero','chef']},
+   rollen:['meister','buero','chef']},
   {gruppe:'buero',datei:'gaeb.html',icon:'karte',name:'GAEB',
    text:'Ausschreibungen hochladen, Submissionsprotokoll erfassen',basis:'buero',
    rollen:['buero','chef']},
   {gruppe:'buero',datei:'was-war-los.html',icon:'liste',name:'Bautagebücher',
    text:'Berichte einsehen, bei Bedarf zur Bearbeitung freigeben',basis:'buero',
-   rollen:['buero','chef']},
+   rollen:['meister','buero','chef']},
   {gruppe:'buero',datei:'https://info.ichbindermaler.de/videofreigabe',icon:'haken',
    name:'Videofreigabe',text:'Freigabestatus der Kundenvideos',
    rollen:['buero','chef']},
@@ -434,7 +441,7 @@ const KACHELN = [
    rollen:['meister','chef','inhaber']},
   {gruppe:'buero',datei:'submissionsanalyse.html',icon:'diagramm',name:'Submissionsanalyse',
    text:'Ausschreibungen, Zuschlagsquote, Positions-Preisvergleich',basis:'buero',
-   rollen:['chef','inhaber']},
+   rollen:['meister','chef','inhaber']},
   {gruppe:'buero',datei:'kontouebersicht.html',fehlt:true,icon:'diagramm',name:'Kontoübersicht',
    text:'Kontostand und Umsätze',basis:'buero',marke:'geplant',
    rollen:['chef','inhaber']},
@@ -475,7 +482,7 @@ const KACHELN = [
    rollen:['chef']},
   {gruppe:'team',datei:'mitarbeiter-feedback.html',icon:'sprechblase',name:'Feedback',
    text:'Anonym – kommt ohne Namen an',
-   rollen:['azubi','geselle','chef','helfer']},
+   rollen:['azubi','geselle','meister','chef','helfer']},
   {gruppe:'team',datei:'weiterbildung.html',fehlt:true,icon:'brille',name:'Weiterbildung',
    text:'Joblinge, AsaFlex und mehr',marke:'geplant',
    rollen:['chef']},
@@ -1009,6 +1016,17 @@ function inhaltZeichnen(){
       ${teil.map(zeileHtml).join('')}
     </section>`;
   }).join('');
+
+  const test = TESTUMFELD[rolle];
+  if (test){
+    const extra = KACHELN.filter(k => !k.rollen.includes(rolle) && !test.ohne.includes(k.datei));
+    // Was schon geht, steht oben - Geplantes darunter
+    extra.sort((a,b) => (a.fehlt ? 1 : 0) - (b.fehlt ? 1 : 0));
+    html += `<section class="gruppe auf" style="animation-delay:.3s">
+      <h2 class="gruppe-titel">Testumfeld</h2>
+      ${extra.map(zeileHtml).join('')}
+    </section>`;
+  }
 
   inhalt.innerHTML = html;
 
