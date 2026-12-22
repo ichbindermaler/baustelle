@@ -737,6 +737,40 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+/* Zugang: hängt den persönlichen Code an jeden Aufruf von /webhook/buero.
+   n8n gibt Daten nur noch mit gültigem Code heraus. */
+(function(){
+  var ZIEL='/webhook/buero', START='https://baustelle.ichbindeinmaler.de/', original=window.fetch;
+  function code(){ try{ return localStorage.getItem('mb_token')||''; }catch(e){ return ''; } }
+  try{
+    var u=new URL(location.href), m=u.searchParams.get('m');
+    if(m){
+      localStorage.setItem('mb_token',m);
+    }
+  }catch(e){}
+  function hinweis(rolle){
+    if(document.getElementById('zugangHinweis')) return;
+    var d=document.createElement('div'); d.id='zugangHinweis'; d.setAttribute('role','alert');
+    d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;max-width:560px;margin:0 auto;padding:14px 16px;background:#2b2a28;color:#fff;border-radius:12px;font:15px/1.45 Inter,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3)';
+    if(rolle) d.textContent='Dein Zugang ist für diese Funktion nicht freigeschaltet. Bitte im Büro melden.';
+    else{
+      d.textContent='Dein Zugang fehlt auf diesem Gerät. Öffne einmal deinen persönlichen Link und geh dann über die Startseite hierher. ';
+      var a=document.createElement('a'); a.href=START; a.textContent='Zur Startseite'; a.style.cssText='color:#fff;font-weight:600;text-decoration:underline'; d.appendChild(a);
+    }
+    document.body.appendChild(d);
+  }
+  window.fetch=function(url,opt){
+    if(typeof url!=='string'||url.slice(-ZIEL.length)!==ZIEL||!opt||typeof opt.body!=='string') return original.apply(window,arguments);
+    var neu={}, k; for(k in opt) neu[k]=opt[k];
+    try{ var b=JSON.parse(opt.body); if(!b.token) b.token=code(); neu.body=JSON.stringify(b); }catch(e){}
+    return original.call(window,url,neu).then(function(r){
+      if(r.status===401||r.status===403){ hinweis(r.status===403); throw new Error('Kein Zugang'); }
+      return r;
+    });
+  };
+})();
+</script>
+<script>
 (function(){
 'use strict';
 
@@ -764,10 +798,10 @@ var KACHELN = [
   {"g":"geraete","datei":"geraetecheck.html","basis":"baustelle","icon":"werkzeug","name":"Gerät melden","text":"QR scannen, Zustand melden","marke":"arbeit"},
   {"g":"geraete","datei":"geraeteuebersicht.html","basis":"baustelle","icon":"regal","name":"Geräteliste","text":"Wer hat was, was steht im Lager","marke":"arbeit"},
   {"g":"geraete","datei":"vorratskammer.html","basis":"baustelle","icon":"eimer","name":"Vorratskammer","text":"Material und Restbestände","marke":"geplant"},
-  {"g":"buero","datei":"wer-wohin.html","basis":"buero","icon":"diagramm","name":"Kapazitätsplanung","text":"Wer ist wann wo eingeteilt"},
+  {"g":"buero","datei":"wer-wohin.html","basis":"buero","mitToken":true,"icon":"diagramm","name":"Kapazitätsplanung","text":"Wer ist wann wo eingeteilt"},
   {"g":"buero","datei":"kunden.html","basis":"buero","mitToken":true,"icon":"liste","name":"Baustellen & Kunden","text":"Von der Baustelle zum Kunden und zurück"},
-  {"g":"buero","datei":"gaeb.html","basis":"buero","icon":"karte","name":"GAEB","text":"Ausschreibungen hochladen, Submissionsprotokoll erfassen"},
-  {"g":"buero","datei":"was-war-los.html","basis":"buero","icon":"liste","name":"Bautagebücher","text":"Berichte einsehen, bei Bedarf zur Bearbeitung freigeben"},
+  {"g":"buero","datei":"gaeb.html","basis":"buero","mitToken":true,"icon":"karte","name":"GAEB","text":"Ausschreibungen hochladen, Submissionsprotokoll erfassen"},
+  {"g":"buero","datei":"was-war-los.html","basis":"buero","mitToken":true,"icon":"liste","name":"Bautagebücher","text":"Berichte einsehen, bei Bedarf zur Bearbeitung freigeben"},
   {"g":"buero","datei":"https://info.ichbindermaler.de/videofreigabe","basis":"extern","icon":"haken","name":"Videofreigabe","text":"Freigabestatus der Kundenvideos"},
   {"g":"buero","datei":"controlling.html","basis":"buero","icon":"diagramm","name":"Controlling & Baustellen","text":"Zahlen und laufende Baustellen auf einen Blick","marke":"arbeit"},
   {"g":"buero","datei":"submissionsanalyse.html","basis":"buero","icon":"diagramm","name":"Submissionsanalyse","text":"Ausschreibungen, Zuschlagsquote, Positions-Preisvergleich"},
