@@ -102,6 +102,19 @@ header .sub{font:600 18px/1 Caveat,cursive;color:var(--rot);transform:rotate(-2d
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{padding:8px 11px;border-radius:999px;border:1px solid var(--linie);background:var(--karte);font-size:14px}
 .chip.an{background:var(--text);border-color:var(--text);color:#fff}
+.vkarte{background:#fffef9;border:2px dashed var(--ort,#2a6b8a);border-radius:12px;padding:11px 12px;margin-bottom:9px}
+.vkarte small{display:block;color:var(--grau);font-size:12px}
+.vkarte b{display:block;font-size:16px;margin:1px 0}
+.vkarte .vzeit{font:500 14px 'IBM Plex Mono',monospace}
+.vkarte .reihe2{display:flex;gap:8px;margin-top:9px}
+.vkarte button{flex:1;min-height:46px;border-radius:10px;border:1px solid var(--linie);background:#fff;font:600 15px Inter,sans-serif;color:var(--text)}
+.vkarte button.stimmt{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+.allestimmen{width:100%;min-height:44px;margin-bottom:9px;border-radius:10px;border:1px solid #2f7d4f;background:#fff;color:#2f7d4f;font:600 14px Inter,sans-serif}
+.autozeile{display:block;width:100%;margin-top:8px;background:none;border:0;padding:4px 0;font:500 13px Inter,sans-serif;color:var(--grau);text-decoration:underline;text-align:center}
+.schritt{border-top:1px solid var(--linie);padding:12px 0}
+.schritt>b{display:block;margin-bottom:3px}
+.schritt p{margin:0 0 8px;font-size:14px;line-height:1.45}
+.schritt a.knopf,.schritt button.knopf{display:block;width:100%;box-sizing:border-box;text-align:center;padding:12px;border-radius:10px;border:1px solid var(--text);background:#fff;color:var(--text);font:600 15px Inter,sans-serif;text-decoration:none}
 .chip.gps{border-color:#9cc0d2}
 .chip small{display:block;font-size:11px;color:var(--grau)}
 .chip.an small{color:#ccc}
@@ -213,6 +226,7 @@ body.abschluss #erfassen,body.abschluss #leisteE{display:none}
   <!-- Ansicht 1: einfache Erfassung über den Tag -->
   <div id="erfassen">
     <div class="datumzeile" id="datumzeile"></div>
+    <div id="vorschlaegeE"></div>
     <div class="ortkarte" id="ortkarte"></div>
     <div class="grossmic-wrap">
       <button class="grossmic" id="mic"><span class="ic">🎙</span><span id="micText">Reinsprechen</span></button>
@@ -239,6 +253,7 @@ body.abschluss #erfassen,body.abschluss #leisteE{display:none}
   <div id="abschluss">
   <button class="textlink zurueck" id="zurueck">← Zurück zur Erfassung</button>
   <div class="tage" id="tage"></div>
+  <div id="vorschlaegeA"></div>
   <div class="rahmen">
     <label>Arbeitsbeginn<input type="time" id="beginn"></label>
     <label>Feierabend<input type="time" id="ende"></label>
@@ -313,7 +328,7 @@ var TOKEN = (function(){
 var DEMO = params.get('demo') === '1' || !TOKEN;
 var heute = isoDatum(new Date());
 var gewaehlt = params.get('tag') || heute;
-var daten = { ereignisse:[], tage:{}, baustellen:[], info:{} }; // info: Baustelle -> {soll, ist} Bauleitungsstunden
+var daten = { vorschlaege:[], geraet:null, ereignisse:[], tage:{}, baustellen:[], info:{} }; // info: Baustelle -> {soll, ist} Bauleitungsstunden
 var tag = null;
 var offenerBlock = -1;
 
@@ -372,8 +387,9 @@ function laden(){
       daten.tage[t.datum] = t;
     });
     projekteUebernehmen(r[1]);
+    vorschlaegeTrennen(); geladenUm=Date.now();
     setStatus(''); meldung(r[1]? '' : 'Die Baustellen konnten gerade nicht geladen werden. Notizen gehen trotzdem.', !r[1]);
-    zeigen(); nachsenden(); autoCheck();
+    zeigen(); nachsenden(); if(einrichtenOffen) einrichtenZeigen(); else autoCheck();
   }).catch(function(e){
     daten.ereignisse = warteschlange();
     setStatus('Konnte nicht laden ('+e.message+'). Es werden nur die Daten auf diesem Gerät gezeigt.', 'fehler');
@@ -386,6 +402,7 @@ function laden(){
 function projekteUebernehmen(a){
   daten.info = {}; daten.baustellen = []; daten.fertige = [];
   if(!a) return;
+  daten.geraet = a.geraet || null;
   var l=liste(a.projekte), anzahl={}, nachId={};
   l.forEach(function(b){ anzahl[b.bezeichnung]=(anzahl[b.bezeichnung]||0)+1; });
   l.forEach(function(b){
@@ -405,17 +422,167 @@ function projekteUebernehmen(a){
     var i = daten.info[n] || (daten.info[n]={});
     if(i.lat==null){ i.lat=zahl(o.lat); i.lng=zahl(o.lng); }
   });
+  // Meldungen über die feste Nummer zuordnen, damit sie auch nach einer Umbenennung passen
+  daten.ereignisse.forEach(function(e){ if(e.baustelle_id && nachId[e.baustelle_id]) e.baustelle_text=nachId[e.baustelle_id]; });
 }
+
+// ===== Vorschläge vom Handy =====
+// Das Handy schlägt Ankunft und Abfahrt nur vor. Eingetragen ist etwas erst mit "Stimmt".
+var geladenUm=0;
+function vorschlaegeTrennen(){
+  var beantwortet={}; (DEMO? [] : lokalLesen('mt1_antworten')||[]).forEach(function(a){ a.ids.forEach(function(id){ beantwortet[id]=a.stimmt; }); });
+  daten.vorschlaege=[];
+  daten.ereignisse=daten.ereignisse.filter(function(e){
+    if(e.grund==='vorschlag' && beantwortet[e.Id]!==undefined) e.grund = beantwortet[e.Id]? 'bestaetigt' : 'abgelehnt';
+    if(e.grund==='vorschlag') daten.vorschlaege.push(e);
+    return e.grund!=='vorschlag' && e.grund!=='abgelehnt';
+  });
+}
+// Ankunft und passende Abfahrt gehören auf eine Karte
+function vorschlaegeFuer(datum){
+  var t=juengster(daten.tage[datum], lokalLesen(schluessel(datum)));
+  if(t && ja(t.abgeschlossen)) return [];
+  var l=[];
+  daten.vorschlaege.filter(function(e){ return isoDatum(new Date(e.zeitpunkt))===datum; })
+    .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); })
+    .forEach(function(e){
+      var m=minAusZeitpunkt(e.zeitpunkt), v=l[l.length-1];
+      if(e.ereignis==='leave' && v && v.ort===e.baustelle_text && v.bis==null){ v.bis=m; v.ids.push(e.Id); }
+      else l.push({datum:datum, ort:e.baustelle_text, von:e.ereignis==='enter'? m : null, bis:e.ereignis==='leave'? m : null, ids:[e.Id]});
+    });
+  return l;
+}
+function vorschlagText(v){
+  if(v.von!=null && v.bis!=null) return zuUhr(v.von)+' bis '+zuUhr(v.bis)+' · '+dauerText(v.bis-v.von);
+  if(v.von!=null) return v.datum===heute? 'da seit '+zuUhr(v.von) : 'Ankunft '+zuUhr(v.von)+', Abfahrt unbekannt';
+  return 'Abfahrt '+zuUhr(v.bis);
+}
+function vorschlaegeZeigen(){
+  var wk=['So','Mo','Di','Mi','Do','Fr','Sa'], alle=[];
+  for(var i=0;i<14;i++){ var d=new Date(); d.setDate(d.getDate()-i); alle=alle.concat(vorschlaegeFuer(isoDatum(d))); }
+  function bauen(l){
+    var h=l.map(function(v){
+      var d=new Date(v.datum+'T12:00:00'), wann = v.datum===heute? 'heute' : wk[d.getDay()]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.', ids=v.ids.join(',');
+      return '<div class="vkarte"><small>📍 Vorschlag · '+wann+'</small><b>'+esc(v.ort)+'</b><span class="vzeit">'+vorschlagText(v)+'</span>'+
+        '<div class="reihe2"><button class="stimmt" data-vja="'+ids+'">✓ Stimmt</button><button data-vnein="'+ids+'">Stimmt nicht</button></div></div>';
+    }).join('');
+    if(l.length>1) h+='<button class="allestimmen" data-vja="'+l.map(function(v){ return v.ids.join(','); }).join(',')+'">✓ Alle '+l.length+' stimmen</button>';
+    return h;
+  }
+  document.getElementById('vorschlaegeE').innerHTML=bauen(alle);
+  document.getElementById('vorschlaegeA').innerHTML=bauen(alle.filter(function(v){ return v.datum===gewaehlt; }));
+}
+function vorschlagBeantworten(ids, stimmt){
+  var treffer=daten.vorschlaege.filter(function(e){ return ids.indexOf(Number(e.Id))>=0; }), orte={};
+  if(!treffer.length) return;
+  daten.vorschlaege=daten.vorschlaege.filter(function(e){ return treffer.indexOf(e)<0; });
+  if(stimmt) treffer.forEach(function(e){
+    e.grund='bestaetigt'; daten.ereignisse.push(e);
+    var d=isoDatum(new Date(e.zeitpunkt)); (orte[d]=orte[d]||{})[e.baustelle_text]=1;
+  });
+  if(!DEMO){ lokalSchreiben('mt1_antworten', (lokalLesen('mt1_antworten')||[]).concat([{ids:ids, stimmt:stimmt}])); antwortenSenden(); }
+  // Tage, an denen schon von Hand gearbeitet wurde: den bestätigten Besuch in die offenen Lücken setzen
+  var anzeige=tag;
+  Object.keys(orte).forEach(function(d){
+    var t=tagAufbauen(d);
+    if(t.bearbeitet && !t.abgeschlossen){
+      besucheFuer(d).forEach(function(v){ if(orte[d][v.ort]) besuchEinfuegen(t, v); });
+      tag=t; merken(); tag=anzeige;
+    }
+  });
+  zeigen();
+}
+function besuchEinfuegen(t, v){
+  var ende=v.bis!=null? v.bis : zuMin(t.ende), neu=[];
+  if(v.von!=null && t.bloecke.length && v.von<zuMin(t.beginn)){
+    var vorn=bloeckeBauen([v], v.von, zuMin(t.beginn)); t.beginn=vorn[0].von; neu=neu.concat(vorn);
+  }
+  t.bloecke.forEach(function(x){
+    var a=zuMin(x.von), b=zuMin(x.bis);
+    if(x.gps || !unvollstaendig(x) || x.notiz || ende<=a || (v.von!=null && v.von>=b)) neu.push(x);
+    else neu=neu.concat(bloeckeBauen([{ort:v.ort, von:v.von!=null? v.von : a, bis:ende, bestaetigt:v.bestaetigt}], a, b));
+  });
+  t.bloecke=neu;
+}
+function antwortenSenden(){
+  return anstellen(function weiter(){
+    var l=lokalLesen('mt1_antworten')||[]; if(!l.length) return;
+    return senden({aktion:'vorschlag_antworten', ids:l[0].ids, stimmt:l[0].stimmt})
+      .then(function(){ lokalSchreiben('mt1_antworten', (lokalLesen('mt1_antworten')||[]).slice(1)); return weiter(); })
+      .catch(function(){ meldungNetz=true; meldung('Auf diesem Gerät gespeichert, der Server war gerade nicht erreichbar. Wird nachgeschickt.', true); });
+  });
+}
+document.addEventListener('click',function(e){
+  var k=e.target.closest && e.target.closest('[data-vja],[data-vnein]'); if(!k) return;
+  var stimmt=k.hasAttribute('data-vja');
+  vorschlagBeantworten(k.getAttribute(stimmt?'data-vja':'data-vnein').split(',').map(Number), stimmt);
+});
+
+// ===== Einrichten: Handy schlägt von selbst vor =====
+var einrichtenOffen=false;
+function istIphone(){ return /iPhone|iPad|iPod/.test(navigator.userAgent); }
+function autoZeile(){
+  if(DEMO) return '';
+  var g=daten.geraet, t='🛰 Ankunft und Abfahrt automatisch vorschlagen lassen';
+  if(g){ var d=new Date(g.zuletzt); t='🛰 Automatik verbunden · '+(g.orte===1? '1 Ort' : g.orte+' Orte')+' · zuletzt '+(isoDatum(d)===heute? zuUhr(d.getHours()*60+d.getMinutes()) : pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'); }
+  return '<button class="autozeile" id="autoEinrichten">'+t+'</button>';
+}
+function ownTracksLink(){
+  var c={_type:'configuration', mode:3, url:WEBHOOK, auth:true, username:'meintag', password:TOKEN, deviceId:istIphone()? 'iphone':'android', tid:'MT',
+    monitoring:1, cmd:true, remoteConfiguration:true, allowRemoteLocation:false, extendedData:false, autostartOnBoot:true};
+  return 'owntracks:///config?inline='+encodeURIComponent(btoa(JSON.stringify(c)));
+}
+function pushMoeglich(){ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+function einrichtenZeigen(){
+  einrichtenOffen=true; popupDaten=null; offenerBlock=-1;
+  var ios=istIphone(), an = pushMoeglich() && Notification.permission==='granted' && lokalLesen('mt1_push');
+  var h='<h3>Automatisch vorschlagen</h3><p style="font-size:14px;line-height:1.45;margin:4px 0 10px">Dein Handy merkt, wenn du an der Firma oder einer Baustelle ankommst oder wegfährst, und fragt kurz nach. <b>Eingetragen wird nur, was du mit „Stimmt“ bestätigst.</b> Offene Vorschläge siehst nur du, spätestens zum Feierabend.</p>';
+  h+='<div class="schritt"><b>1. Nachfrage aufs Handy</b>'+(pushMoeglich()
+    ? (an? '<p>✓ Ist auf diesem Handy an.</p>' : '<p>Damit du per Push gefragt wirst.</p><button class="knopf" id="pushAn">Push einschalten</button>')
+    : (ios? '<p>Auf dem iPhone geht das nur vom Home-Bildschirm aus: in Safari deine Startseite öffnen, auf „Teilen“ und „Zum Home-Bildschirm“ tippen und „Mein Tag“ ab dann von dort öffnen.</p>' : '<p>Dieser Browser kann keine Push. Bitte in Chrome öffnen.</p>'))+'<div class="fehlt" id="pushInfo"></div></div>';
+  h+='<div class="schritt"><b>2. OwnTracks laden</b><p>Kostenlose App, die im Hintergrund Ankunft und Abfahrt erkennt.</p><a class="knopf" target="_blank" rel="noopener" href="'+(ios? 'https://apps.apple.com/de/app/owntracks/id692424691' : 'https://play.google.com/store/apps/details?id=org.owntracks.android')+'">'+(ios? 'Im App Store öffnen' : 'Im Play Store öffnen')+'</a></div>';
+  h+='<div class="schritt"><b>3. OwnTracks einmal öffnen</b><p>Standort '+(ios? 'zuerst „Beim Verwenden der App“ erlauben, danach in den iPhone-Einstellungen unter OwnTracks auf <b>„Immer“</b> stellen und „Genauer Standort“ anlassen.' : 'auf <b>„Immer zulassen“</b> stellen, Benachrichtigungen erlauben und den Akku für OwnTracks auf „Nicht eingeschränkt“.')+'</p></div>';
+  h+='<div class="schritt"><b>4. Verbinden</b><p>Der Knopf trägt alles in OwnTracks ein. Dort bestätigen und dann einmal oben auf den Pfeil zum Senden tippen.</p><a class="knopf" href="'+ownTracksLink()+'">Mit OwnTracks verbinden</a></div>';
+  h+='<div class="schritt"><p>'+(daten.geraet? '✓ Verbunden. '+(daten.geraet.orte||0)+' Orte sind auf dem Handy.' : 'Sobald es geklappt hat, steht hier „Verbunden“.')+' Neue Orte lernt die App, wenn du dort einmal „Wo bin ich?“ antippst.</p></div>';
+  h+='<button class="haupt" id="einrichtenZu">Fertig</button>';
+  document.getElementById('blattInnen').innerHTML=h;
+  document.getElementById('schleier').classList.add('offen'); document.getElementById('blatt').classList.add('offen');
+}
+function pushEinschalten(){
+  var info=document.getElementById('pushInfo'); info.textContent='Einen Moment …';
+  function schluesselBytes(t){ var r=atob((t+'==='.slice((t.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/')), b=new Uint8Array(r.length); for(var i=0;i<r.length;i++) b[i]=r.charCodeAt(i); return b; }
+  // Erst fragen: iPhones zeigen die Abfrage nur direkt nach dem Antippen
+  Notification.requestPermission().then(function(a){
+    if(a!=='granted') throw new Error('Push ist für diese Seite nicht erlaubt. Bitte in den Handy-Einstellungen freigeben.');
+    return navigator.serviceWorker.register('sw.js');
+  }).then(function(){ return Promise.all([navigator.serviceWorker.ready, senden({aktion:'push_schluessel'})]); })
+  .then(function(x){
+    return x[0].pushManager.getSubscription().then(function(alt){ return alt || x[0].pushManager.subscribe({userVisibleOnly:true, applicationServerKey:schluesselBytes(x[1].schluessel)}); });
+  }).then(function(abo){ return senden({aktion:'push_anmelden', endpoint:abo.endpoint}); })
+  .then(function(r){
+    if(!r || !r.ok) throw new Error((r&&r.fehler)||'keine Bestätigung vom Server');
+    return pushZugangMerken();
+  }).then(function(){ lokalSchreiben('mt1_push',1); if(einrichtenOffen) einrichtenZeigen(); })
+  .catch(function(e){ info.textContent='Hat nicht geklappt: '+e.message; });
+}
+// Die Push selbst enthält keinen Ort. Der Hintergrunddienst holt ihn mit diesem Zugang direkt vom Firmenserver.
+function pushZugangMerken(){ return window.caches? caches.open('mein-tag').then(function(c){ return c.put('zugang', new Response(TOKEN)); }) : Promise.resolve(); }
+document.addEventListener('click',function(e){
+  var id=e.target && e.target.id;
+  if(id==='autoEinrichten') einrichtenZeigen();
+  if(id==='pushAn') pushEinschalten();
+  if(id==='einrichtenZu'){ blattZu(); if(Date.now()-geladenUm>5000) laden(); }
+});
 
 // ===== Aus GPS-Ereignissen Besuche und Lücken bauen =====
 function besucheFuer(datum){
   var ev = daten.ereignisse.filter(function(e){ return isoDatum(new Date(e.zeitpunkt))===datum; })
     .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); });
-  // per Klick in der App gemeldet = bestätigt; automatisch (OwnTracks) = muss abends bestätigt werden
+  // per Klick gemeldet oder Vorschlag mit "Stimmt" beantwortet = bestätigt
   var besuche=[], offen={}, perKlick={};
   ev.forEach(function(e){
     var ort=e.baustelle_text, m=minAusZeitpunkt(e.zeitpunkt);
-    if(e.ereignis==='enter'){ offen[ort]=m; perKlick[ort]=(e.quelle==='app'); }
+    if(e.ereignis==='enter'){ offen[ort]=m; perKlick[ort]=(e.quelle==='app' || e.grund==='bestaetigt'); }
     else if(e.ereignis==='leave'){
       besuche.push({ort:ort, von:(offen[ort]!=null? offen[ort] : null), bis:m, bestaetigt:!!perKlick[ort]});
       delete offen[ort];
@@ -544,13 +711,13 @@ function zeigen(behalten){
   tageLeiste();
   document.getElementById('beginn').value = tag.beginn||'';
   document.getElementById('ende').value = tag.ende||'';
-  erfassenZeigen(); notizenZeigen(); kiLeiste(); zeitleiste(); summe(); knoepfe();
+  vorschlaegeZeigen(); erfassenZeigen(); notizenZeigen(); kiLeiste(); zeitleiste(); summe(); knoepfe();
 }
 
 function tagStatus(datum){
   var t = juengster(daten.tage[datum], lokalLesen(schluessel(datum)));
   if(t && ja(t.abgeschlossen)) return 'fertig';
-  if(besucheFuer(datum).length || punkteAlsNotizen(datum).length || (t && ((t.bloecke && t.bloecke.length) || (t.notizen && t.notizen!=='[]' && t.notizen.length)))) return 'offen';
+  if(vorschlaegeFuer(datum).length || besucheFuer(datum).length || punkteAlsNotizen(datum).length || (t && ((t.bloecke && t.bloecke.length) || (t.notizen && t.notizen!=='[]' && t.notizen.length)))) return 'offen';
   return 'leer';
 }
 
@@ -825,7 +992,7 @@ function erfassenZeigen(){
       ? '<small>Standort</small>📍 Seit '+uhr+' bei <b>'+esc(l.baustelle_text)+'</b>'
       : '<small>Standort</small>🚐 Unterwegs seit '+uhr+' <span style="color:var(--grau)">(zuletzt '+esc(l.baustelle_text)+')</span>';
   }
-  ort.innerHTML += '<button class="ortknopf" id="ortPruefen">📍 Wo bin ich? Ankunft / Abfahrt melden</button>';
+  ort.innerHTML += '<button class="ortknopf" id="ortPruefen">📍 Wo bin ich? Ankunft / Abfahrt melden</button>'+autoZeile();
   // gesendete Standorte von heute in die Liste
   var punkte=daten.ereignisse.filter(function(e){ return e.ereignis==='punkt' && isoDatum(new Date(e.zeitpunkt))===heute; });
   // Was ist heute schon drin? Standorte, zugeordnete Zeiten und Notizen in einer Liste, neueste oben
@@ -922,7 +1089,7 @@ var meldungNetz=false;
 
 // Beim Öffnen nachschicken, was beim letzten Mal nicht durchging
 function nachsenden(){
-  meldungenSenden();
+  meldungenSenden(); antwortenSenden();
   for(var i=0;i<14;i++){
     var d=new Date(); d.setDate(d.getDate()-i); var iso=isoDatum(d), l=lokalLesen(schluessel(iso)), sv=daten.tage[iso];
     if(l && !l.abgeschlossen && Number(l.geaendert||0) > Number((sv&&sv.geaendert)||0)) sichern(iso);
@@ -1070,6 +1237,9 @@ function popup(p){
 }
 
 function ortMelden(ereignis, ort, pos, notiz, grund){
+  // Hat das Handy das schon vorgeschlagen? Dann zählt dieser Klick als "Stimmt", mit der genaueren Uhrzeit
+  var v=daten.vorschlaege.filter(function(x){ return x.ereignis===ereignis && x.baustelle_text===ort && isoDatum(new Date(x.zeitpunkt))===heute; });
+  if(v.length && ereignis!=='punkt' && !grund){ vorschlagBeantworten([Number(v[v.length-1].Id)], true); return; }
   var i=daten.info[ort]||{};
   var e={ereignis:ereignis, baustelle_text:ort, baustelle_id:i.id||null, zeitpunkt:new Date().toISOString(), quelle:'app',
          lat:pos? pos.lat:null, lng:pos? pos.lng:null, genauigkeit:pos? pos.genauigkeit:null, notiz:notiz||'', grund:grund||''};
@@ -1336,7 +1506,13 @@ function buchungen(){
   });
 }
 
+var ohneVorschlaege='';
 function abschliessen(){
+  if(vorschlaegeFuer(tag.datum).length && ohneVorschlaege!==tag.datum){
+    ohneVorschlaege=tag.datum;
+    setStatus('Oben sind noch Vorschläge offen. Kurz beantworten, oder nochmal tippen zum Abschicken ohne sie.');
+    document.getElementById('vorschlaegeA').scrollIntoView({behavior:'smooth',block:'center'}); return;
+  }
   var k=document.getElementById('abschliessen'); k.disabled=true;
   var a=auswerten(), arbeit=a.allgemein;
   Object.keys(a.proj).forEach(function(p){ var o=a.proj[p]; arbeit+=o.angebot+o.begleitung+o.nachbearbeitung; });
@@ -1421,7 +1597,7 @@ document.getElementById('schleier').addEventListener('click',function(){ if(popu
 document.addEventListener('click',function(e){
   if(e.target && e.target.id==='ortPruefen') vorOrtPruefen(true);
 });
-function blattZu(){ document.getElementById('schleier').classList.remove('offen'); document.getElementById('blatt').classList.remove('offen'); }
+function blattZu(){ einrichtenOffen=false; document.getElementById('schleier').classList.remove('offen'); document.getElementById('blatt').classList.remove('offen'); }
 document.getElementById('beginn').addEventListener('change',rahmenAendern);
 document.getElementById('ende').addEventListener('change',rahmenAendern);
 document.getElementById('abschliessen').addEventListener('click',abschliessen);
@@ -1515,7 +1691,7 @@ function demoDaten(){
 ansichtSetzen(ANSICHT);
 laden();
 function autoCheck(){
-  if(ANSICHT!=='erfassen' || gewaehlt!==heute || popupDaten || offenerBlock>=0) return;
+  if(ANSICHT!=='erfassen' || gewaehlt!==heute || popupDaten || offenerBlock>=0 || einrichtenOffen || vorschlaegeFuer(heute).length) return;
   if(params.get('ort')==='demo'){ setTimeout(function(){ vorOrtPruefen(false); }, 600); return; }
   if(navigator.permissions && navigator.permissions.query){
     navigator.permissions.query({name:'geolocation'}).then(function(r){ if(r.state==='granted') vorOrtPruefen(false); }).catch(function(){});
@@ -1525,6 +1701,8 @@ document.addEventListener('visibilitychange',function(){
   if(document.visibilityState!=='visible' || (aufnahme && aufnahme.state==='recording')) return;
   // Seite lag über Nacht offen: neu laden, sonst landen Einträge auf gestern
   if(isoDatum(new Date())!==heute){ location.reload(); return; }
+  // Nach einer Push oder nach dem Verbinden: neuen Stand holen, aber nie während man gerade etwas einträgt
+  if(!DEMO && !popupDaten && offenerBlock<0 && Date.now()-geladenUm>15000){ reihe.then(laden); return; }
   autoCheck();
 });
 </script>
