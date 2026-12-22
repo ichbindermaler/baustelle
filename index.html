@@ -418,7 +418,12 @@ const KACHELN = [
    rollen:['meister','buero','chef']},
   {gruppe:'buero',datei:'baustellen-pflege.html',icon:'liste',name:'Baustellenpflege',
    text:'Baustellen anlegen und pflegen',basis:'buero',
-   rollen:['buero','chef']},
+   rollen:['buero']},
+  // Neue Fassung der Baustellenpflege mit Kunden. Startet nur für den Chef, Büro später.
+  // Freigeben: hier die Rolle ergänzen UND in n8n im Workflow "Baustellen & Kunden", Knoten "Einstellungen"
+  {gruppe:'buero',datei:'kunden.html',icon:'liste',name:'Baustellen & Kunden',
+   text:'Von der Baustelle zum Kunden und zurück, anrufen, hinfahren',basis:'buero',mitToken:true,
+   rollen:['chef']},
   {gruppe:'buero',datei:'gaeb.html',icon:'karte',name:'GAEB',
    text:'Ausschreibungen hochladen, Submissionsprotokoll erfassen',basis:'buero',
    rollen:['buero','chef']},
@@ -661,7 +666,12 @@ function sym(name, klasse){
    privaten buero-Repo hinter Cloudflare Access. Das Feld "basis" steuert das. */
 function kachelZiel(k){
   if (/^https?:\/\//.test(k.datei)) return k.datei;   // volle externe URL, unverändert
-  if (k.basis === 'buero') return CONFIG.BUERO_URL + k.datei;
+  if (k.basis === 'buero'){
+    // mitToken: Das buero-Repo liegt auf einer anderen Adresse und kennt den Zugang sonst nicht.
+    // Die Seite merkt ihn sich und nimmt ihn sofort wieder aus der Adresszeile.
+    const token = k.mitToken ? localStorage.getItem('mb_token') : '';
+    return CONFIG.BUERO_URL + k.datei + (token ? '?m=' + encodeURIComponent(token) : '');
+  }
   return CONFIG.BASIS_URL + k.datei;
 }
 

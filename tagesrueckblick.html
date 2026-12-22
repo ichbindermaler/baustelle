@@ -346,6 +346,9 @@ function schluessel(datum){ return (DEMO? 'mtdemo_' : 'mt1_')+datum; }
 function lokalLesen(k){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } }
 function lokalSchreiben(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 function istFirma(ort){ return ort===FIRMA.name; }
+// Zuhause: lernt jeder selbst vor Ort, sieht auch nur er selbst. Kein Besuch, sondern nur der Rahmen vom Tag:
+// morgens losgefahren = Beginn, nach der Arbeit heimgekommen = Ende.
+var HEIM = { name:'Zuhause', lat:null, lng:null, radius:150 };
 function ja(v){ return v===true || v===1 || v==='1' || v==='true'; }
 function zahl(v){ var n=parseFloat(String(v==null?'':v).replace(',','.')); return isNaN(n)? null : n; }
 function kurz(s){ s=String(s||''); return s.length>28? s.slice(0,26)+'…' : s; }
@@ -403,6 +406,7 @@ function projekteUebernehmen(a){
   daten.info = {}; daten.baustellen = []; daten.fertige = [];
   if(!a) return;
   daten.geraet = a.geraet || null;
+  if(a.zuhause){ HEIM.lat=zahl(a.zuhause.lat); HEIM.lng=zahl(a.zuhause.lng); }
   var l=liste(a.projekte), anzahl={}, nachId={};
   l.forEach(function(b){ anzahl[b.bezeichnung]=(anzahl[b.bezeichnung]||0)+1; });
   l.forEach(function(b){
@@ -454,6 +458,7 @@ function vorschlaegeFuer(datum){
 }
 function vorschlagText(v){
   if(v.von!=null && v.bis!=null) return zuUhr(v.von)+' bis '+zuUhr(v.bis)+' · '+dauerText(v.bis-v.von);
+  if(v.ort===HEIM.name) return v.von!=null? 'Heimgekommen '+zuUhr(v.von) : 'Losgefahren '+zuUhr(v.bis);
   if(v.von!=null) return v.datum===heute? 'da seit '+zuUhr(v.von) : 'Ankunft '+zuUhr(v.von)+', Abfahrt unbekannt';
   return 'Abfahrt '+zuUhr(v.bis);
 }
@@ -542,6 +547,7 @@ function einrichtenZeigen(){
     : (ios? '<p>Auf dem iPhone geht das nur vom Home-Bildschirm aus: in Safari deine Startseite öffnen, auf „Teilen“ und „Zum Home-Bildschirm“ tippen und „Mein Tag“ ab dann von dort öffnen.</p>' : '<p>Dieser Browser kann keine Push. Bitte in Chrome öffnen.</p>'))+'<div class="fehlt" id="pushInfo"></div></div>';
   h+='<div class="schritt"><b>2. OwnTracks laden</b><p>Kostenlose App, die im Hintergrund Ankunft und Abfahrt erkennt.</p><a class="knopf" target="_blank" rel="noopener" href="'+(ios? 'https://apps.apple.com/de/app/owntracks/id692424691' : 'https://play.google.com/store/apps/details?id=org.owntracks.android')+'">'+(ios? 'Im App Store öffnen' : 'Im Play Store öffnen')+'</a></div>';
   h+='<div class="schritt"><b>3. OwnTracks einmal öffnen</b><p>Standort '+(ios? 'zuerst „Beim Verwenden der App“ erlauben, danach in den iPhone-Einstellungen unter OwnTracks auf <b>„Immer“</b> stellen und „Genauer Standort“ anlassen.' : 'auf <b>„Immer zulassen“</b> stellen, Benachrichtigungen erlauben und den Akku für OwnTracks auf „Nicht eingeschränkt“.')+'</p></div>';
+  h+='<div class="schritt"><b>Einmal freigeben</b><p>OwnTracks sperrt das Einrichten per Knopf zuerst. '+(ios? 'In den Einstellungen von OwnTracks' : 'In OwnTracks im Menü auf „Einstellungen“, dann „Remote Control“ (oder „Erweitert“), dort')+' <b>„Allow external configuration“</b> einschalten und bestätigen. Nach dem Verbinden wieder ausschalten.</p></div>';
   h+='<div class="schritt"><b>4. Verbinden</b><p>Der Knopf trägt alles in OwnTracks ein. Dort bestätigen und dann einmal oben auf den Pfeil zum Senden tippen.</p><a class="knopf" href="'+ownTracksLink()+'">Mit OwnTracks verbinden</a></div>';
   h+='<div class="schritt"><p>'+(daten.geraet? '✓ Verbunden. '+(daten.geraet.orte||0)+' Orte sind auf dem Handy.' : 'Sobald es geklappt hat, steht hier „Verbunden“.')+' Neue Orte lernt die App, wenn du dort einmal „Wo bin ich?“ antippst.</p></div>';
   h+='<button class="haupt" id="einrichtenZu">Fertig</button>';
@@ -575,8 +581,25 @@ document.addEventListener('click',function(e){
 });
 
 // ===== Aus GPS-Ereignissen Besuche und Lücken bauen =====
+// Losfahren und Heimkommen. Heimkommen zählt erst, wenn vorher an dem Tag etwas war.
+function heimPunkte(datum){
+  var los=false;
+  return daten.ereignisse.filter(function(e){ return e.ereignis!=='punkt' && isoDatum(new Date(e.zeitpunkt))===datum; })
+    .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); })
+    .filter(function(e){
+      if(e.baustelle_text!==HEIM.name){ los=true; return false; }
+      if(e.ereignis==='leave'){ los=true; return true; }
+      return los;
+    });
+}
+// Schon zu Hause? Dann läuft der Tag nicht mehr bis "jetzt" weiter
+function heimSeit(datum){
+  var ev=daten.ereignisse.filter(function(e){ return e.ereignis!=='punkt' && isoDatum(new Date(e.zeitpunkt))===datum; })
+    .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); }), l=ev[ev.length-1];
+  return l && l.ereignis==='enter' && heimPunkte(datum).indexOf(l)>=0 ? minAusZeitpunkt(l.zeitpunkt) : null;
+}
 function besucheFuer(datum){
-  var ev = daten.ereignisse.filter(function(e){ return isoDatum(new Date(e.zeitpunkt))===datum; })
+  var ev = daten.ereignisse.filter(function(e){ return e.baustelle_text!==HEIM.name && isoDatum(new Date(e.zeitpunkt))===datum; })
     .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); });
   // per Klick gemeldet oder Vorschlag mit "Stimmt" beantwortet = bestätigt
   var besuche=[], offen={}, perKlick={};
@@ -622,12 +645,13 @@ function tagAufbauen(datum){
             abgeschlossen:ja(gesp.abgeschlossen), bearbeitet:true, ende_fest:ja(gesp.ende_fest), geaendert:gesp.geaendert});
   }
   var besuche = besucheFuer(datum);
-  var jetzt = new Date(), jetztMin = jetzt.getHours()*60+jetzt.getMinutes();
+  var jetzt = new Date(), jetztMin = jetzt.getHours()*60+jetzt.getMinutes(), heim = heimSeit(datum);
+  if(heim!=null) jetztMin=Math.min(jetztMin, heim);
   var beginn = besuche.length? (besuche[0].von!=null? besuche[0].von : 7*60) : null;
   var ende = null;
   if(besuche.length){
     var letzter = besuche[besuche.length-1];
-    ende = letzter.bis!=null? letzter.bis : (datum===heute? jetztMin : Math.max(letzter.von+60, 16*60));
+    ende = letzter.bis!=null? letzter.bis : (datum===heute? jetztMin : heim!=null? heim : Math.max(letzter.von+60, 16*60));
     // heute läuft der Tag bis jetzt weiter, auch wenn man gerade nirgends angemeldet ist
     if(datum===heute) ende = Math.max(ende, jetztMin);
   }
@@ -636,7 +660,9 @@ function tagAufbauen(datum){
   if(beginn!=null) hinweise.forEach(function(n){ var t=zuMin(n.zeit); if(t<beginn) beginn=t; if(t>ende) ende=t; });
   if(beginn==null && hinweise.length){
     var zeiten=hinweise.map(function(n){ return zuMin(n.zeit); }).sort(function(a,b){return a-b;});
-    beginn=Math.min(zeiten[0], 7*60); ende=Math.max(zeiten[zeiten.length-1]+30, datum===heute? jetztMin : 16*60);
+    var los=heimPunkte(datum)[0], losMin=los? minAusZeitpunkt(los.zeitpunkt) : null;
+    beginn=losMin===zeiten[0]? losMin : Math.min(zeiten[0], 7*60);
+    ende=heim!=null? Math.max(heim, zeiten[zeiten.length-1]) : Math.max(zeiten[zeiten.length-1]+30, datum===heute? jetztMin : 16*60);
   }
   return {datum:datum, beginn:beginn!=null?zuUhr(beginn):'', ende:ende!=null?zuUhr(ende):'',
           bloecke:bloeckeBauen(besuche, beginn, ende), notizen:notizen,
@@ -646,10 +672,10 @@ function tagAufbauen(datum){
 // Nicht, wenn er abgeschickt ist oder Feierabend von Hand gesetzt wurde.
 function weiterfuehren(t){
   if(t.abgeschlossen || t.ende_fest || !t.bloecke.length) return t;
-  var letzter=t.bloecke[t.bloecke.length-1], ab=zuMin(letzter.bis), ende=ab, d=new Date();
+  var letzter=t.bloecke[t.bloecke.length-1], ab=zuMin(letzter.bis), ende=ab, d=new Date(), heim=heimSeit(t.datum);
   var besuche=besucheFuer(t.datum).filter(function(b){ return b.bis==null || b.bis>ab; });
-  if(t.datum===heute) ende=Math.max(ab, d.getHours()*60+d.getMinutes());
-  besuche.forEach(function(b){ ende=Math.max(ende, b.bis!=null? b.bis : (t.datum===heute? ende : Math.max((b.von||0)+60, 16*60))); });
+  if(t.datum===heute) ende=Math.max(ab, Math.min(d.getHours()*60+d.getMinutes(), heim!=null? heim : 1440));
+  besuche.forEach(function(b){ ende=Math.max(ende, b.bis!=null? b.bis : (t.datum===heute? ende : heim!=null? heim : Math.max((b.von||0)+60, 16*60))); });
   t.notizen.concat(punkteAlsNotizen(t.datum)).forEach(function(n){ ende=Math.max(ende, zuMin(n.zeit)); });
   if(ende<=ab) return t;
   var neu=bloeckeBauen(besuche, ab, ende), n=neu[0];
@@ -740,8 +766,9 @@ function blockOffen(x){ var k=kat(x.kategorie); return !k || (k.projekt && !x.pr
 function unvollstaendig(x){ var k=kat(x.kategorie); return !k || (k.projekt && !x.projekt); }
 function punkteAlsNotizen(datum){
   datum = datum || tag.datum;
-  return daten.ereignisse.filter(function(e){ return e.ereignis==='punkt' && isoDatum(new Date(e.zeitpunkt))===datum; })
-    .map(function(e){ return {id:'p'+e.zeitpunkt, zeit:zuUhr(minAusZeitpunkt(e.zeitpunkt)), text:grundText(e.grund)+(e.notiz? ': '+e.notiz : ''), punkt:true}; });
+  return daten.ereignisse.filter(function(e){ return e.ereignis==='punkt' && e.grund!=='zuhause' && isoDatum(new Date(e.zeitpunkt))===datum; })
+    .map(function(e){ return {id:'p'+e.zeitpunkt, zeit:zuUhr(minAusZeitpunkt(e.zeitpunkt)), text:grundText(e.grund)+(e.notiz? ': '+e.notiz : ''), punkt:true}; })
+    .concat(heimPunkte(datum).map(function(e){ return {id:'h'+e.zeitpunkt, zeit:zuUhr(minAusZeitpunkt(e.zeitpunkt)), text:e.ereignis==='leave'? '🏡 Zu Hause losgefahren' : '🏡 Zu Hause angekommen', punkt:true, heim:true}; }));
 }
 function notizenIn(x){
   var v=zuMin(x.von), b=zuMin(x.bis), letzter = tag.bloecke.length && tag.bloecke[tag.bloecke.length-1]===x;
@@ -889,7 +916,7 @@ function projektListe(mitFertigen){
   Object.keys(daten.tage).sort().reverse().forEach(function(d){
     (daten.tage[d].bloecke||[]).forEach(function(x){ add(x.projekt); });
   });
-  daten.ereignisse.forEach(function(e){ add(e.baustelle_text); });
+  daten.ereignisse.forEach(function(e){ if(e.baustelle_text!==HEIM.name) add(e.baustelle_text); });
   daten.baustellen.forEach(add);
   if(mitFertigen) (daten.fertige||[]).forEach(add);   // Aufmaß und Rechnung kommen oft erst nach Abschluss
   return l;
@@ -994,7 +1021,7 @@ function erfassenZeigen(){
   }
   ort.innerHTML += '<button class="ortknopf" id="ortPruefen">📍 Wo bin ich? Ankunft / Abfahrt melden</button>'+autoZeile();
   // gesendete Standorte von heute in die Liste
-  var punkte=daten.ereignisse.filter(function(e){ return e.ereignis==='punkt' && isoDatum(new Date(e.zeitpunkt))===heute; });
+  var punkte=daten.ereignisse.filter(function(e){ return e.ereignis==='punkt' && e.grund!=='zuhause' && isoDatum(new Date(e.zeitpunkt))===heute; });
   // Was ist heute schon drin? Standorte, zugeordnete Zeiten und Notizen in einer Liste, neueste oben
   var eintraege=[];
   tag.bloecke.forEach(function(x){
@@ -1039,7 +1066,7 @@ function erfassenZeigen(){
 function kiLeiste(){
   var el=document.getElementById('kileiste'), h='';
   var offen=tag.bloecke.filter(unvollstaendig).length, vors=tag.bloecke.filter(function(x){ return x.vorschlag && !unvollstaendig(x); }).length;
-  if(((tag.notizen||[]).length || punkteAlsNotizen().length) && offen) h+='<button class="kiknopf" id="kiVorschlag">✨ Zeiten aus Protokoll vorschlagen</button>';
+  if(((tag.notizen||[]).length || punkteAlsNotizen().filter(function(n){ return !n.heim; }).length) && offen) h+='<button class="kiknopf" id="kiVorschlag">✨ Zeiten aus Protokoll vorschlagen</button>';
   if(vors) h+='<button class="kiknopf" id="alleBestaetigen">✓ '+vors+' Vorschl'+(vors>1?'äge':'ag')+' passen, übernehmen</button>';
   el.innerHTML=h;
 }
@@ -1149,10 +1176,12 @@ var GRUENDE = [
   {id:'sonstiges', name:'Sonstiges',                      icon:'✏️'}
 ];
 var GRUND_FIRMA = {id:'firma', name:'Firma (Ort merken)', icon:'🏢'};   // nur, bis die Firma einmal gelernt ist
+var GRUND_HEIM = {id:'zuhause', name:'Zuhause (Ort merken)', icon:'🏡'};   // nur, bis der Ort gelernt ist
 var LERN_GENAU = 150;   // ungenauere Standorte (Meter) nicht als Ort der Baustelle merken
 function merkeOrt(name, pos){
   if(!pos || pos.genauigkeit>LERN_GENAU) return;
   if(name===FIRMA.name){ if(FIRMA.lat==null){ FIRMA.lat=pos.lat; FIRMA.lng=pos.lng; } return; }
+  if(name===HEIM.name){ HEIM.lat=pos.lat; HEIM.lng=pos.lng; return; }
   var i=daten.info[name] || (daten.info[name]={}); if(i.lat==null){ i.lat=pos.lat; i.lng=pos.lng; }
 }
 function grundText(id){ for(var i=0;i<GRUENDE.length;i++){ if(GRUENDE[i].id===id) return GRUENDE[i].icon+' '+GRUENDE[i].name; } return '📤 Standort gesendet'; }
@@ -1168,7 +1197,9 @@ function letzterStatusHeute(){
 }
 function ortsListe(){
   var l=[];
-  if(FIRMA.lat!=null && FIRMA.lng!=null) l.push({name:FIRMA.name, lat:FIRMA.lat, lng:FIRMA.lng, radius:FIRMA.radius}); Object.keys(daten.info).forEach(function(n){ var i=daten.info[n]; if(i && !i.fertig && i.lat!=null && i.lng!=null) l.push({name:n, lat:i.lat, lng:i.lng, radius:i.radius||RADIUS_M}); });
+  if(FIRMA.lat!=null && FIRMA.lng!=null) l.push({name:FIRMA.name, lat:FIRMA.lat, lng:FIRMA.lng, radius:FIRMA.radius});
+  if(HEIM.lat!=null && HEIM.lng!=null) l.push({name:HEIM.name, lat:HEIM.lat, lng:HEIM.lng, radius:HEIM.radius});
+  Object.keys(daten.info).forEach(function(n){ var i=daten.info[n]; if(i && !i.fertig && i.lat!=null && i.lng!=null) l.push({name:n, lat:i.lat, lng:i.lng, radius:i.radius||RADIUS_M}); });
   return l;
 }
 function abgelehnt(schluessel){ var a=lokalLesen('tr_nein_'+heute)||{}; return !!a[schluessel]; }
@@ -1184,6 +1215,8 @@ function vorOrtPruefen(vonHand){
     ortsListe().forEach(function(o){ var d=entfernung(lat,lng,o.lat,o.lng); if(!naechster || d<naechster.d) naechster={name:o.name, d:d, radius:o.radius}; });
     var status=letzterStatusHeute(), drin = status && status.ereignis==='enter' ? status.baustelle_text : null;
     var pos2={lat:lat, lng:lng, genauigkeit:gen};
+    // Zuhause nie von selbst fragen, das machen nur die Vorschläge vom Handy
+    if(!vonHand && ((naechster && naechster.d<=naechster.radius && naechster.name===HEIM.name) || drin===HEIM.name)) return;
     if(naechster && naechster.d<=naechster.radius){
       if(drin===naechster.name){ if(vonHand) popup({art:'schon', ort:naechster.name, pos:pos2}); return; }
       if(!vonHand && abgelehnt('enter|'+naechster.name)) return;
@@ -1226,7 +1259,7 @@ function popup(p){
   } else {
     // weder Firma noch bekannte Baustelle: kurz anhaken, was los ist
     h='<div class="quittkopf"><div class="ortpin">📤</div><h3>Wo bist du gerade?</h3><div class="zeit">Weder in der Firma noch auf einer bekannten Baustelle · ±'+p.pos.genauigkeit+' m</div></div>'+
-      '<div class="gruende">'+(FIRMA.lat==null? GRUENDE.concat([GRUND_FIRMA]) : GRUENDE).map(function(g){ return '<button class="grund" data-grund="'+g.id+'">'+g.icon+' '+g.name+'</button>'; }).join('')+'</div>'+
+      '<div class="gruende">'+GRUENDE.concat(FIRMA.lat==null? [GRUND_FIRMA] : [], HEIM.lat==null? [GRUND_HEIM] : []).map(function(g){ return '<button class="grund" data-grund="'+g.id+'">'+g.icon+' '+g.name+'</button>'; }).join('')+'</div>'+
       '<div id="grundExtra"></div><div class="fehlt" id="fehlt"></div>'+
       '<button class="haupt" id="popSenden" disabled>Standort senden · '+jetzt+'</button>'+
       '<div style="text-align:center"><button class="textlink" id="popNein">Abbrechen</button></div>';
@@ -1264,6 +1297,10 @@ function popupAntwort(id, el){
       if(st && st.baustelle_text!==FIRMA.name) ortMelden('leave', st.baustelle_text, p.pos);
       ortMelden('enter', FIRMA.name, p.pos, notiz, 'firma'); merkeOrt(FIRMA.name, p.pos);
       meldung('🏢 Ankunft in der Firma eingetragen.'+(p.pos.genauigkeit>LERN_GENAU? ' Der Standort war zu ungenau zum Merken, bitte später nochmal.' : ' Den Ort kennt die App ab jetzt.'));
+    } else if(p.grund==='zuhause'){
+      if(p.pos.genauigkeit>LERN_GENAU){ document.getElementById('fehlt').textContent='Der Standort ist gerade zu ungenau (±'+p.pos.genauigkeit+' m). Bitte gleich nochmal versuchen, am besten am Fenster.'; return; }
+      ortMelden('punkt', HEIM.name, p.pos, '', 'zuhause'); merkeOrt(HEIM.name, p.pos);
+      meldung('🏡 Zuhause gemerkt. Das siehst nur du.');
     } else if(p.grund==='baustelle'){
       var nb=document.getElementById('neueBaustelle'), name=(nb && nb.value.trim()) || p.projekt;
       if(!name){ document.getElementById('fehlt').textContent='Bitte die Baustelle wählen oder den Namen eintippen.'; return; }
@@ -1293,12 +1330,13 @@ function grundZeigen(){
         return '<button class="chip'+(p.projekt===n?' an':'')+'" data-popProj="'+esc(n)+'">'+esc(n)+'</button>'; }).join('')+'</div>'+
       '<input class="suche" id="neueBaustelle" placeholder="oder neue Baustelle eintippen" style="margin-top:8px">';
   }
-  if(p.grund) h+='<textarea id="popNotiz" style="margin-top:8px" placeholder="'+(p.grund==='sonstiges'? 'Was ist los? z. B. Besichtigung neuer Kunde' : 'Notiz (optional)')+'"></textarea>';
+  if(p.grund==='zuhause') h='<div class="popinfo">Morgens beim Losfahren und nach der Arbeit beim Heimkommen kommt dann eine Nachfrage. Das Büro sieht davon nichts.</div>';
+  else if(p.grund) h+='<textarea id="popNotiz" style="margin-top:8px" placeholder="'+(p.grund==='sonstiges'? 'Was ist los? z. B. Besichtigung neuer Kunde' : 'Notiz (optional)')+'"></textarea>';
   el.innerHTML=h;
   var neu=document.getElementById('popNotiz'); if(neu) neu.value=altText;
   var nb=document.getElementById('neueBaustelle'); if(nb && !p.projekt) nb.value=altNbText;
   var knopf=document.getElementById('popSenden'); knopf.disabled=!p.grund;
-  knopf.textContent = p.grund==='baustelle'? 'Ankunft eintragen · '+jetztUhr() : 'Standort senden · '+jetztUhr();
+  knopf.textContent = p.grund==='baustelle'? 'Ankunft eintragen · '+jetztUhr() : p.grund==='zuhause'? 'Zuhause hier merken' : 'Standort senden · '+jetztUhr();
   document.getElementById('fehlt').textContent='';
 }
 
@@ -1346,7 +1384,7 @@ function kiVorschlagen(){
     vorschlagAnwenden(ergebnis); meldung(''); merken(); zeigen(true);
   };
   if(DEMO){ setTimeout(function(){ weiter(heuristik()); }, 400); return; }
-  senden({aktion:'tag_vorschlagen', datum:tag.datum, bloecke:eingabe, notizen:(tag.notizen||[]).concat(punkteAlsNotizen()), projekte:projektListe(true)})
+  senden({aktion:'tag_vorschlagen', datum:tag.datum, bloecke:eingabe, notizen:(tag.notizen||[]).concat(punkteAlsNotizen().filter(function(n){ return !n.heim; })), projekte:projektListe(true)})
     .then(function(a){ if(!a || !a.ok) throw new Error((a&&a.fehler)||'keine Antwort'); return a.bloecke; })
     .then(weiter, function(e){ weiter(heuristik()); meldung('Die KI war nicht erreichbar ('+e.message+'). Das ist die einfache Zuordnung nach Stichwörtern.', true); });
 }

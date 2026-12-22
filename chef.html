@@ -765,7 +765,7 @@ var KACHELN = [
   {"g":"geraete","datei":"geraeteuebersicht.html","basis":"baustelle","icon":"regal","name":"Geräteliste","text":"Wer hat was, was steht im Lager","marke":"arbeit"},
   {"g":"geraete","datei":"vorratskammer.html","basis":"baustelle","icon":"eimer","name":"Vorratskammer","text":"Material und Restbestände","marke":"geplant"},
   {"g":"buero","datei":"wer-wohin.html","basis":"buero","icon":"diagramm","name":"Kapazitätsplanung","text":"Wer ist wann wo eingeteilt"},
-  {"g":"buero","datei":"baustellen-pflege.html","basis":"buero","icon":"liste","name":"Baustellenpflege","text":"Baustellen anlegen und pflegen"},
+  {"g":"buero","datei":"kunden.html","basis":"buero","mitToken":true,"icon":"liste","name":"Baustellen & Kunden","text":"Von der Baustelle zum Kunden und zurück"},
   {"g":"buero","datei":"gaeb.html","basis":"buero","icon":"karte","name":"GAEB","text":"Ausschreibungen hochladen, Submissionsprotokoll erfassen"},
   {"g":"buero","datei":"was-war-los.html","basis":"buero","icon":"liste","name":"Bautagebücher","text":"Berichte einsehen, bei Bedarf zur Bearbeitung freigeben"},
   {"g":"buero","datei":"https://info.ichbindermaler.de/videofreigabe","basis":"extern","icon":"haken","name":"Videofreigabe","text":"Freigabestatus der Kundenvideos"},
@@ -870,7 +870,7 @@ var TOKEN = (function(){
 })();
 function ziel(k){
   if(k.basis==='extern') return k.datei;
-  if(k.basis==='buero') return CONFIG.BUERO_URL+k.datei;
+  if(k.basis==='buero') return CONFIG.BUERO_URL+k.datei+(k.mitToken&&TOKEN?'?m='+encodeURIComponent(TOKEN):'');
   return CONFIG.BAUSTELLE_URL+k.datei;
 }
 function bueroLink(datei){ return CONFIG.BUERO_URL+datei; }
