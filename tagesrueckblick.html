@@ -345,7 +345,9 @@ function minAusZeitpunkt(z){ var d=new Date(z); return d.getHours()*60+d.getMinu
 function schluessel(datum){ return (DEMO? 'mtdemo_' : 'mt1_')+datum; }
 function lokalLesen(k){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } }
 function lokalSchreiben(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
-function istFirma(ort){ return ort===FIRMA.name; }
+var HO = 'Homeoffice';   // per Knopf gestartet und beendet, immer ohne Standort
+// Firma und Homeoffice: dort kann alles Mögliche gemacht worden sein, also nichts vorbelegen
+function istFirma(ort){ return ort===FIRMA.name || ort===HO; }
 // Zuhause: lernt jeder selbst vor Ort, sieht auch nur er selbst. Kein Besuch, sondern nur der Rahmen vom Tag:
 // morgens losgefahren = Beginn, nach der Arbeit heimgekommen = Ende.
 var HEIM = { name:'Zuhause', lat:null, lng:null, radius:150 };
@@ -587,6 +589,7 @@ function heimPunkte(datum){
   return daten.ereignisse.filter(function(e){ return e.ereignis!=='punkt' && isoDatum(new Date(e.zeitpunkt))===datum; })
     .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); })
     .filter(function(e){
+      if(e.baustelle_text===HO) return false;
       if(e.baustelle_text!==HEIM.name){ los=true; return false; }
       if(e.ereignis==='leave'){ los=true; return true; }
       return los;
@@ -596,15 +599,32 @@ function heimPunkte(datum){
 function heimSeit(datum){
   var ev=daten.ereignisse.filter(function(e){ return e.ereignis!=='punkt' && isoDatum(new Date(e.zeitpunkt))===datum; })
     .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); }), l=ev[ev.length-1];
-  return l && l.ereignis==='enter' && heimPunkte(datum).indexOf(l)>=0 ? minAusZeitpunkt(l.zeitpunkt) : null;
+  if(!l) return null;
+  var fertig = l.baustelle_text===HO? l.ereignis==='leave' : l.ereignis==='enter' && heimPunkte(datum).indexOf(l)>=0;
+  return fertig? minAusZeitpunkt(l.zeitpunkt) : null;
 }
+// Läuft gerade Homeoffice? Woanders ankommen oder zu Hause losfahren beendet es auch
+function hoLaeuft(){
+  var seit=null;
+  daten.ereignisse.filter(function(e){ return e.ereignis!=='punkt' && isoDatum(new Date(e.zeitpunkt))===heute; })
+    .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); })
+    .forEach(function(e){
+      if(e.baustelle_text===HO) seit = e.ereignis==='enter'? minAusZeitpunkt(e.zeitpunkt) : null;
+      else if(hoVorbei(e)) seit=null;
+    });
+  return seit;
+}
+function hoVorbei(e){ return e.baustelle_text===HEIM.name? e.ereignis==='leave' : e.baustelle_text!==HO && e.ereignis==='enter'; }
 function besucheFuer(datum){
-  var ev = daten.ereignisse.filter(function(e){ return e.baustelle_text!==HEIM.name && isoDatum(new Date(e.zeitpunkt))===datum; })
+  var ev = daten.ereignisse.filter(function(e){ return isoDatum(new Date(e.zeitpunkt))===datum; })
     .sort(function(a,b){ return new Date(a.zeitpunkt)-new Date(b.zeitpunkt); });
   // per Klick gemeldet oder Vorschlag mit "Stimmt" beantwortet = bestätigt
   var besuche=[], offen={}, perKlick={};
   ev.forEach(function(e){
     var ort=e.baustelle_text, m=minAusZeitpunkt(e.zeitpunkt);
+    if(hoVorbei(e) && offen[HO]!=null){ besuche.push({ort:HO, von:offen[HO], bis:m, bestaetigt:true}); delete offen[HO]; }
+    if(ort===HEIM.name || (ort===HO && e.ereignis==='leave' && offen[HO]==null)) return;
+    if(ort===HO && e.ereignis==='enter' && offen[HO]!=null) return;
     if(e.ereignis==='enter'){ offen[ort]=m; perKlick[ort]=(e.quelle==='app' || e.grund==='bestaetigt'); }
     else if(e.ereignis==='leave'){
       besuche.push({ort:ort, von:(offen[ort]!=null? offen[ort] : null), bis:m, bestaetigt:!!perKlick[ort]});
@@ -1015,11 +1035,14 @@ function erfassenZeigen(){
   if(!ev.length) ort.innerHTML='<small>Standort</small>Heute noch keine Standortmeldung';
   else{
     var l=ev[ev.length-1], uhr=zuUhr(minAusZeitpunkt(l.zeitpunkt));
-    ort.innerHTML = l.ereignis==='enter'
+    ort.innerHTML = l.baustelle_text===HO
+      ? '<small>Standort</small>🏡 '+(l.ereignis==='enter'? '<b>Homeoffice</b> seit '+uhr : 'Homeoffice beendet um '+uhr)
+      : l.ereignis==='enter'
       ? '<small>Standort</small>📍 Seit '+uhr+' bei <b>'+esc(l.baustelle_text)+'</b>'
       : '<small>Standort</small>🚐 Unterwegs seit '+uhr+' <span style="color:var(--grau)">(zuletzt '+esc(l.baustelle_text)+')</span>';
   }
-  ort.innerHTML += '<button class="ortknopf" id="ortPruefen">📍 Wo bin ich? Ankunft / Abfahrt melden</button>'+autoZeile();
+  ort.innerHTML += '<button class="ortknopf" id="ortPruefen">📍 Wo bin ich? Ankunft / Abfahrt melden</button>'+
+    '<button class="ortknopf" id="hoKnopf">'+(hoLaeuft()!=null? '⏹ Homeoffice beenden' : '🏡 Homeoffice starten')+'</button>'+autoZeile();
   // gesendete Standorte von heute in die Liste
   var punkte=daten.ereignisse.filter(function(e){ return e.ereignis==='punkt' && e.grund!=='zuhause' && isoDatum(new Date(e.zeitpunkt))===heute; });
   // Was ist heute schon drin? Standorte, zugeordnete Zeiten und Notizen in einer Liste, neueste oben
@@ -1029,7 +1052,7 @@ function erfassenZeigen(){
     if(!x.gps && !fertig) return;
     var was = fertig ? (k.projekt? esc(kurz(x.projekt)) : esc(x.detail || (x.gps? kurz(x.gps) : k.name))) : esc(kurz(x.gps));
     if(!fertig && !auto) return;
-    var info = fertig ? (x.perKlick? '✓ per Klick · ':'')+k.icon+' '+k.name : '📍 automatisch erkannt, abends bestätigen';
+    var info = fertig ? (x.perKlick? '✓ per Klick · ':'')+k.icon+' '+k.name : (x.gps===HO? '🏡 selbst gestartet, abends zuordnen' : '📍 automatisch erkannt, abends bestätigen');
     eintraege.push({t:zuMin(x.von), html:'<div class="eintrag'+(fertig?' fertig':'')+'"><span class="t">'+x.von+'<br>'+x.bis+'</span><span><b>'+was+'</b><small>'+info+' · '+dauerText(dauer(x))+'</small></span></div>'});
   });
   (tag.notizen||[]).forEach(function(x){
@@ -1217,6 +1240,9 @@ function vorOrtPruefen(vonHand){
     var pos2={lat:lat, lng:lng, genauigkeit:gen};
     // Zuhause nie von selbst fragen, das machen nur die Vorschläge vom Handy
     if(!vonHand && ((naechster && naechster.d<=naechster.radius && naechster.name===HEIM.name) || drin===HEIM.name)) return;
+    if(drin===HO && (!naechster || naechster.d>naechster.radius || naechster.name===HEIM.name)){
+      if(vonHand) popup({art:'schon', ort:HO, pos:pos2}); return;
+    }
     if(naechster && naechster.d<=naechster.radius){
       if(drin===naechster.name){ if(vonHand) popup({art:'schon', ort:naechster.name, pos:pos2}); return; }
       if(!vonHand && abgelehnt('enter|'+naechster.name)) return;
@@ -1239,6 +1265,19 @@ function vorOrtPruefen(vonHand){
   }, {enableHighAccuracy:true, timeout:15000, maximumAge: vonHand? 0 : 60000});
 }
 
+var hoGetippt=0;
+function homeofficeTippen(){
+  if(Date.now()-hoGetippt<1500) return;      // Doppeltipp
+  hoGetippt=Date.now();
+  var laeuft=hoLaeuft()!=null, st=letzterStatusHeute();
+  // noch irgendwo angemeldet? Dann dort abmelden. Zuhause nicht, das hieße "losgefahren".
+  if(!laeuft && st && st.ereignis==='enter' && st.baustelle_text!==HEIM.name && st.baustelle_text!==HO) ortMelden('leave', st.baustelle_text, null);
+  ortMelden(laeuft? 'leave' : 'enter', HO, null);
+  meldung(laeuft? '🏡 Homeoffice beendet um '+jetztUhr() : '🏡 Homeoffice läuft seit '+jetztUhr());
+  tag=tagAufbauen(gewaehlt); zeigen(true);
+}
+document.addEventListener('click',function(e){ if(e.target.closest && e.target.closest('#hoKnopf')) homeofficeTippen(); });
+
 var popupDaten=null;
 function popup(p){
   popupDaten=p; offenerBlock=-1;
@@ -1252,6 +1291,10 @@ function popup(p){
     h='<div class="quittkopf"><div class="ortpin">🚐</div><h3>Bist du von '+esc(p.ort)+' weg?</h3><div class="zeit">Du bist nicht mehr in der Nähe</div></div>'+
       '<button class="haupt" id="popJa">Ja, Abfahrt '+jetzt+' eintragen</button>'+
       '<div style="text-align:center"><button class="textlink" id="popNein">Nein, bin noch da</button></div>';
+  } else if(p.art==='schon' && p.ort===HO){
+    h='<div class="quittkopf"><div class="ortpin">🏡</div><h3>Homeoffice läuft</h3><div class="zeit">Bist du unterwegs? Dann beende es hier.</div></div>'+
+      '<button class="haupt" id="popWeg">Homeoffice beenden · '+jetzt+'</button>'+
+      '<div style="text-align:center"><button class="textlink" id="popNein">Weiterlaufen lassen</button></div>';
   } else if(p.art==='schon'){
     h='<div class="quittkopf"><div class="ortpin">✓</div><h3>Du bist bei '+esc(p.ort)+'</h3><div class="zeit">Ankunft ist schon eingetragen</div></div>'+
       '<button class="haupt" id="popWeg">Ich fahre jetzt los · '+jetzt+'</button>'+
@@ -1283,10 +1326,10 @@ function ortMelden(ereignis, ort, pos, notiz, grund){
 function popupAntwort(id, el){
   var p=popupDaten; if(!p) return;
   if(id==='popJa'){
-    if(p.art==='enter'){ if(p.vorher) ortMelden('leave', p.vorher, p.pos); ortMelden('enter', p.ort, p.pos); meldung('📍 Ankunft bei '+p.ort+' eingetragen'); }
+    if(p.art==='enter'){ if(p.vorher) ortMelden('leave', p.vorher, p.vorher===HO? null : p.pos); ortMelden('enter', p.ort, p.pos); meldung('📍 Ankunft bei '+p.ort+' eingetragen'); }
     if(p.art==='leave'){ ortMelden('leave', p.ort, p.pos); meldung('🚐 Abfahrt bei '+p.ort+' eingetragen'); }
   }
-  if(id==='popWeg'){ ortMelden('leave', p.ort, p.pos); meldung('🚐 Abfahrt bei '+p.ort+' eingetragen'); }
+  if(id==='popWeg'){ ortMelden('leave', p.ort, p.ort===HO? null : p.pos); meldung(p.ort===HO? '🏡 Homeoffice beendet' : '🚐 Abfahrt bei '+p.ort+' eingetragen'); }
   if(id==='popNein' && (p.art==='enter' || p.art==='leave')) ablehnen(p.art+'|'+p.ort);
   if(id==='grund'){ p.grund=el.getAttribute('data-grund'); p.projekt=''; grundZeigen(); return; }
   if(id==='popProj'){ p.projekt=el.getAttribute('data-popProj'); var ns=document.getElementById('neueBaustelle'); if(ns) ns.value=''; grundZeigen(); return; }
@@ -1294,7 +1337,7 @@ function popupAntwort(id, el){
     var nz=document.getElementById('popNotiz'), notiz=nz? nz.value.trim():'';
     var st=letzterStatusHeute(); if(st && st.ereignis!=='enter') st=null;
     if(p.grund==='firma'){
-      if(st && st.baustelle_text!==FIRMA.name) ortMelden('leave', st.baustelle_text, p.pos);
+      if(st && st.baustelle_text!==FIRMA.name) ortMelden('leave', st.baustelle_text, st.baustelle_text===HO? null : p.pos);
       ortMelden('enter', FIRMA.name, p.pos, notiz, 'firma'); merkeOrt(FIRMA.name, p.pos);
       meldung('🏢 Ankunft in der Firma eingetragen.'+(p.pos.genauigkeit>LERN_GENAU? ' Der Standort war zu ungenau zum Merken, bitte später nochmal.' : ' Den Ort kennt die App ab jetzt.'));
     } else if(p.grund==='zuhause'){
@@ -1305,12 +1348,12 @@ function popupAntwort(id, el){
       var nb=document.getElementById('neueBaustelle'), name=(nb && nb.value.trim()) || p.projekt;
       if(!name){ document.getElementById('fehlt').textContent='Bitte die Baustelle wählen oder den Namen eintippen.'; return; }
       // als echte Ankunft buchen, mit Koordinaten, damit das Büro den Ort hinterlegen kann
-      if(st && st.baustelle_text!==name) ortMelden('leave', st.baustelle_text, p.pos);
+      if(st && st.baustelle_text!==name) ortMelden('leave', st.baustelle_text, st.baustelle_text===HO? null : p.pos);
       ortMelden('enter', name, p.pos, notiz, 'baustelle'); merkeOrt(name, p.pos);
       meldung('📍 Ankunft bei '+name+' eingetragen.'+(p.pos.genauigkeit>LERN_GENAU? '' : ' Den Ort kennt die App ab jetzt.'));
     } else {
       if(p.grund==='sonstiges' && !notiz){ document.getElementById('fehlt').textContent='Bitte kurz dazuschreiben, was los ist.'; return; }
-      if(st) ortMelden('leave', st.baustelle_text, p.pos);
+      if(st) ortMelden('leave', st.baustelle_text, st.baustelle_text===HO? null : p.pos);
       ortMelden('punkt','',p.pos, notiz, p.grund);
       meldung(grundText(p.grund)+' · Standort gesendet');
     }
