@@ -34,7 +34,7 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
     }
   } catch (err) { /* ohne Netz bleibt der allgemeine Text */ }
   await self.registration.showNotification(titel, {
-    body: text, tag: 'mein-tag', renotify: true, icon: 'icon-192.png', badge: 'favicon-48.png', data: { ids },
+    body: text, tag: 'mein-tag', renotify: true, icon: 'mitteilung-192.png', badge: 'mitteilung-badge.png', data: { ids },
     actions: ids.length ? [{ action: 'ja', title: 'Stimmt' }, { action: 'nein', title: 'Stimmt nicht' }] : []
   });
 })()));

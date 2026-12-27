@@ -141,6 +141,8 @@ textarea{width:100%;min-height:56px;padding:9px 12px;border:1px solid var(--lini
 .tippfeld .reihe{display:flex;gap:8px;margin-top:6px}
 .tippfeld input[type=time]{font:500 15px 'IBM Plex Mono',monospace;padding:7px 8px;border:1px solid var(--linie);border-radius:10px;background:#fff}
 .notizen{margin-top:10px}
+.stich{margin:0;padding-left:16px;display:inline-block;vertical-align:top}
+.stich li{margin:1px 0}
 .notiz{display:flex;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #efe9dc}
 .notiz .t{font:500 12px 'IBM Plex Mono',monospace;color:var(--grau);flex:0 0 40px;padding-top:1px}
 .notiz .x{margin-left:auto;background:none;border:0;color:var(--grau);padding:0 4px}
@@ -818,7 +820,7 @@ function zeitleiste(){
     var k=kat(x.kategorie), kl='block', titel, unter='', oben='';
     if(x.gps) kl+=' vorort';
     if(k) kl+=' k-'+k.id;
-    var sprech = notizenIn(x).map(function(n){ return '<div class="sprech"><b>'+n.zeit+'</b>'+esc(n.text)+'</div>'; }).join('');
+    var sprech = notizenIn(x).map(function(n){ return '<div class="sprech"><b>'+n.zeit+'</b>'+notizHtml(n)+'</div>'; }).join('');
     if(x.vorschlag && !unvollstaendig(x)){
       kl+=' vorschlagblock'; offen++;
       oben='<div class="kat">'+k.icon+' '+k.name+'<span class="badge">Vorschlag</span></div>';
@@ -1009,7 +1011,7 @@ var aufnahme=null, stuecke=[], aufnahmeStart=0;
 function notizenZeigen(){
   var l=(tag.notizen||[]).slice().sort(function(a,b){ return zuMin(a.zeit)-zuMin(b.zeit); });
   document.getElementById('notizen').innerHTML = l.map(function(n){
-    return '<div class="notiz"><span class="t">'+n.zeit+'</span><span>'+esc(n.text)+zielTag(n.text)+'</span><button class="x" data-weg="'+esc(n.id)+'" aria-label="Notiz löschen">✕</button></div>';
+    return '<div class="notiz"><span class="t">'+n.zeit+'</span><span>'+notizHtml(n)+zielTag(n.text)+'</span><button class="x" data-weg="'+esc(n.id)+'" aria-label="Notiz löschen">✕</button></div>';
   }).join('');
   if(!l.length) document.getElementById('notizen').innerHTML='<div style="font-size:13px;color:var(--grau);padding:6px 0">Keine Notizen an diesem Tag.</div>';
 }
@@ -1056,7 +1058,7 @@ function erfassenZeigen(){
     eintraege.push({t:zuMin(x.von), html:'<div class="eintrag'+(fertig?' fertig':'')+'"><span class="t">'+x.von+'<br>'+x.bis+'</span><span><b>'+was+'</b><small>'+info+' · '+dauerText(dauer(x))+'</small></span></div>'});
   });
   (tag.notizen||[]).forEach(function(x){
-    eintraege.push({t:zuMin(x.zeit)+0.5, html:'<div class="notiz"><span class="t">'+x.zeit+'</span><span>💬 '+esc(x.text)+zielTag(x.text)+'</span><button class="x" data-weg="'+esc(x.id)+'" aria-label="Notiz löschen">✕</button></div>'});
+    eintraege.push({t:zuMin(x.zeit)+0.5, html:'<div class="notiz"><span class="t">'+x.zeit+'</span><span>'+(x.punkte? '' : '💬 ')+notizHtml(x)+zielTag(x.text)+'</span><button class="x" data-weg="'+esc(x.id)+'" aria-label="Notiz löschen">✕</button></div>'});
   });
   punkte.forEach(function(e){
     var m=minAusZeitpunkt(e.zeitpunkt), karte=(e.lat!=null)? ' · <a href="https://www.openstreetmap.org/?mlat='+e.lat+'&mlon='+e.lng+'#map=17/'+e.lat+'/'+e.lng+'" target="_blank" rel="noopener">Karte</a>' : '';
@@ -1101,15 +1103,19 @@ function meldung(t,fehler){
 
 function jetztUhr(){ var d=new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); }
 
-function notizHinzufuegen(text, zeit){
+// punkte = Stichpunkte aus dem Gesprochenen. Der Wortlaut selbst kommt nie auf diese Seite.
+function notizHinzufuegen(text, zeit, punkte){
   text=(text||'').trim(); if(!text) return;
   if(!tag.notizen) tag.notizen=[];
-  tag.notizen.push({id:String(Date.now()), zeit:zeit, text:text});
+  var n={id:String(Date.now()), zeit:zeit, text:text, art:punkte? 'stichpunkte' : 'getippt'}; if(punkte) n.punkte=punkte;
+  tag.notizen.push(n);
   // Erste Notiz des Tages: Rahmen anlegen
   var t=zuMin(zeit);
   if(!tag.bloecke.length){ tag.beginn=zuUhr(t); tag.ende=zuUhr(Math.max(t+15, zuMin(jetztUhr()))); tag.bloecke=[leer(zuMin(tag.beginn),zuMin(tag.ende))]; }
   merken(true); notizSichern(); zeigen(true);
 }
+
+function notizHtml(n){ return n.punkte && n.punkte.length? '<ul class="stich">'+n.punkte.map(function(p){ return '<li>'+esc(p)+'</li>'; }).join('')+'</ul>' : esc(n.text); }
 
 function notizSichern(){ sichern(tag.datum); }
 
@@ -1393,17 +1399,18 @@ function micAnzeige(an){
   document.getElementById('micHilfe').textContent = an? 'Ich höre zu … zum Beenden nochmal tippen.' : 'Was machst du gerade? Ein Satz reicht.';
 }
 function transkribieren(blob, mime, zeit){
-  if(DEMO){ meldung('Im Beispielmodus wird nicht in Text umgewandelt. Bitte tippen.', true); tippfeldOeffnen(zeit); return; }
-  meldung('Wandle in Text um …');
+  if(DEMO){ meldung('Im Beispielmodus wird Gesprochenes nicht verarbeitet. Bitte tippen.', true); tippfeldOeffnen(zeit); return; }
+  meldung('Mache Stichpunkte daraus …');
   var r=new FileReader();
   r.onload=function(){
     var b64=String(r.result).split(',')[1];
-    senden({aktion:'notiz_transkribieren', audio:b64, mime:mime, projekte:projektListe()})
+    senden({aktion:'notiz_transkribieren', audio:b64, mime:mime, zeit:zeit, projekte:projektListe()})
       .then(function(a){
         if(a && a.fehler && a.fehler!=='Nichts verstanden') throw new Error(a.fehler);
         var text=(a && a.text)||'';
+        if(text && !(a.punkte && a.punkte.length)) throw new Error('der Ablauf in n8n ist noch der alte');
         if(wahrscheinlichUnsinn(text)){ meldung('Das habe ich nicht verstanden. Bitte nochmal sprechen, etwas lauter.', true); return; }
-        meldung(''); notizHinzufuegen(text, zeit);
+        meldung(''); notizHinzufuegen(text, zeit, a.punkte);
       })
       .catch(function(e){ meldung('Umwandeln hat nicht geklappt ('+e.message+'). Bitte tippen.', true); tippfeldOeffnen(zeit); });
   };

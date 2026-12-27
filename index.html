@@ -446,6 +446,12 @@ const KACHELN = [
    text:'Material und Restbestände',marke:'geplant',
    rollen:['chef']},
 
+  // Arbeitskleidung startet nur für den Chef. Für alle freigeben: hier die Rollen ergänzen
+  // UND in n8n im Workflow "Arbeitskleidung", Knoten "Einstellungen" (SHOP bzw. BUERO)
+  {gruppe:'geraete',datei:'arbeitskleidung.html',icon:'hemd',name:'Arbeitskleidung',
+   text:'Aussuchen und bestellen, mit deinem Budget',
+   rollen:['chef']},
+
   // --- Büro: nur laufende Werkzeuge, keine Haupttaste für diese Rolle ---
   {gruppe:'buero',datei:'wer-wohin.html',icon:'diagramm',name:'Kapazitätsplanung',
    text:'Wer ist wann wo eingeteilt',basis:'buero',mitToken:true,
@@ -457,6 +463,9 @@ const KACHELN = [
   // Freigeben: hier die Rolle ergänzen UND in n8n im Workflow "Baustellen & Kunden", Knoten "Einstellungen"
   {gruppe:'buero',datei:'kunden.html',icon:'liste',name:'Baustellen & Kunden',
    text:'Von der Baustelle zum Kunden und zurück, anrufen, hinfahren',basis:'buero',mitToken:true,
+   rollen:['chef']},
+  {gruppe:'buero',datei:'kleidung-buero.html',icon:'hemd',name:'Kleidung verwalten',
+   text:'Freigeben, bestellen, ausgeben, Budgets und Artikel',basis:'buero',mitToken:true,
    rollen:['chef']},
   {gruppe:'buero',datei:'gaeb.html',icon:'karte',name:'GAEB',
    text:'Ausschreibungen hochladen, Submissionsprotokoll erfassen',basis:'buero',mitToken:true,
@@ -537,6 +546,7 @@ const ICONS = {
   lupe:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   haken:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
   werkzeug:'<path d="M14.7 6.3a3.9 3.9 0 0 0 5 5l-9 9a2.5 2.5 0 0 1-3.5-3.5Z"/><path d="M14.7 6.3 17 4"/>',
+  hemd:'<path d="M8.5 4 4 6.5 2.5 11l3 1.2V20h13v-7.8l3-1.2L20 6.5 15.5 4a3.5 3.5 0 0 1-7 0Z"/>',
   regal:'<rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M3.5 9.3h17M3.5 14.7h17"/>',
   eimer:'<path d="M5 8h14l-1.4 11.5a1 1 0 0 1-1 .9H7.4a1 1 0 0 1-1-.9Z"/><path d="M8 8a4 4 0 0 1 8 0"/>',
   stift:'<path d="M4 20h4l10-10a2.6 2.6 0 0 0-3.7-3.7L4.3 16.3Z"/><path d="m14.5 6.6 2.9 2.9"/>',
