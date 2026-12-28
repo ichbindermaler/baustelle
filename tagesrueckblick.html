@@ -395,6 +395,8 @@ function laden(){
     });
     projekteUebernehmen(r[1]);
     vorschlaegeTrennen(); geladenUm=Date.now();
+    // Zugang hat funktioniert: auch für die Push merken, sonst fehlt dort nach einem neuen Code der Ort
+    if(lokalLesen('mt1_push')) pushZugangMerken().catch(function(){});
     setStatus(''); meldung(r[1]? '' : 'Die Baustellen konnten gerade nicht geladen werden. Notizen gehen trotzdem.', !r[1]);
     zeigen(); nachsenden(); if(einrichtenOffen) einrichtenZeigen(); else autoCheck();
   }).catch(function(e){
