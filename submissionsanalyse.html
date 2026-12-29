@@ -154,6 +154,43 @@ tr.row:hover td{background:var(--papier)}
 </div>
 
 <script>
+/* Zugang: hängt den persönlichen Code an jeden Aufruf von /webhook/buero und /webhook/ausschreibungsanalyse.
+   n8n gibt Daten nur noch mit gültigem Code heraus. */
+(function(){
+  var ZIELE=['/webhook/buero','/webhook/ausschreibungsanalyse'], START='https://baustelle.ichbindeinmaler.de/', original=window.fetch;
+  function code(){ try{ return localStorage.getItem('mb_token')||''; }catch(e){ return ''; } }
+  try{
+    var u=new URL(location.href), m=u.searchParams.get('m');
+    if(m){
+      localStorage.setItem('mb_token',m);
+      u.searchParams.delete('m'); history.replaceState(null,'',u.pathname+u.search+u.hash);
+    }
+  }catch(e){}
+  function hinweis(rolle){
+    if(document.getElementById('zugangHinweis')) return;
+    var d=document.createElement('div'); d.id='zugangHinweis'; d.setAttribute('role','alert');
+    d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;max-width:560px;margin:0 auto;padding:14px 16px;background:#2b2a28;color:#fff;border-radius:12px;font:15px/1.45 Inter,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3)';
+    if(rolle) d.textContent='Dein Zugang ist für diese Funktion nicht freigeschaltet. Bitte im Büro melden.';
+    else{
+      d.textContent='Dein Zugang fehlt auf diesem Gerät. Öffne einmal deinen persönlichen Link und geh dann über die Startseite hierher. ';
+      var a=document.createElement('a'); a.href=START; a.textContent='Zur Startseite'; a.style.cssText='color:#fff;font-weight:600;text-decoration:underline'; d.appendChild(a);
+    }
+    document.body.appendChild(d);
+  }
+  window.fetch=function(url,opt){
+    if(typeof url!=='string'||!ZIELE.some(function(z){ return url.slice(-z.length)===z; })||!opt||typeof opt.body!=='string') return original.apply(window,arguments);
+    var neu={}, k; for(k in opt) neu[k]=opt[k];
+    try{ var b=JSON.parse(opt.body); if(!b.token) b.token=code(); neu.body=JSON.stringify(b); }catch(e){}
+    return original.call(window,url,neu).then(function(r){
+      if(r.status===401||r.status===403){ hinweis(r.status===403); throw new Error('Kein Zugang'); }
+      return r;
+    });
+  };
+})();
+</script>
+<script>
+// Fremder Text (GAEB-Datei, Datenbank) wird immer als Text gezeigt, nie als HTML ausgeführt
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const WEBHOOK_URL = 'https://n8n.ichbindeinmaler.de/webhook/ausschreibungsanalyse';
 const fmtEUR = n => n==null ? '–' : new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:2}).format(n);
 const fmtDate = s => { if(!s) return '–'; const p = s.split('-'); return p.length===3 ? `${p[2]}.${p[1]}.${p[0]}` : s; };
@@ -224,11 +261,11 @@ function applyFilters(){
   document.getElementById('count').textContent = `${gefiltert.length} von ${ausschreibungen.length} Ausschreibungen`;
   const rows = gefiltert.slice().sort((a,b)=>(b.datum||'').localeCompare(a.datum||''));
   document.getElementById('tbody').innerHTML = rows.map(a=>`
-    <tr class="row" onclick='openDetail(${a.Id})'>
-      <td>${fmtDate(a.datum)}</td>
-      <td>${a.titel||a.objekt||'–'}</td>
-      <td>${a.bauherr||'–'}</td>
-      <td>${a.status==='gewonnen' ? `<span class="badge gewonnen">gewonnen</span>` : `<span class="badge sonst">${a.status||'–'}</span>`}</td>
+    <tr class="row" onclick='openDetail(${Number(a.Id)||0})'>
+      <td>${esc(fmtDate(a.datum))}</td>
+      <td>${esc(a.titel||a.objekt||'–')}</td>
+      <td>${esc(a.bauherr||'–')}</td>
+      <td>${a.status==='gewonnen' ? `<span class="badge gewonnen">gewonnen</span>` : `<span class="badge sonst">${esc(a.status||'–')}</span>`}</td>
     </tr>
   `).join('');
 }
@@ -244,14 +281,14 @@ async function openDetailAsync(id){
   panel.innerHTML = `
     <div class="detail-head">
       <div>
-        <div class="detail-title">${a.titel||a.objekt}</div>
-        <div class="detail-meta">${a.bauherr||''} ${a.architekt?'· Architekt: '+a.architekt:''} · ${fmtDate(a.datum)} · ${a.vergabeart||''}</div>
+        <div class="detail-title">${esc(a.titel||a.objekt)}</div>
+        <div class="detail-meta">${esc(a.bauherr||'')} ${esc(a.architekt?'· Architekt: '+a.architekt:'')} · ${esc(fmtDate(a.datum))} · ${esc(a.vergabeart||'')}</div>
       </div>
       <button class="close-btn" onclick="document.getElementById('detail').style.display='none'">Schließen</button>
     </div>
     ${bieter.length ? bieter.map(b=>`
       <div class="ladder-row ${/bäßgen/i.test(b.bieter)?'uns':''}">
-        <div>${b.bieter} ${b.ort?'· '+b.ort:''}</div>
+        <div>${esc(b.bieter)} ${esc(b.ort?'· '+b.ort:'')}</div>
         <div class="bar-track"><div class="bar-fill ${/bäßgen/i.test(b.bieter)?'uns':''}" style="width:${max?(b.brutto/max*100):0}%"></div></div>
         <div class="num">${fmtEUR(b.brutto)}</div>
       </div>
@@ -269,7 +306,7 @@ async function togglePositionenDetail(id){
   box.innerHTML = '<p class="hint">lädt …</p>';
   if(!positionen.length){
     try{ const p = await laden('positionen_laden'); positionen = p.positionen || []; }
-    catch(err){ box.innerHTML = `<p class="hint">Konnte Positionen nicht laden: ${err.message}</p>`; return; }
+    catch(err){ box.innerHTML = `<p class="hint">Konnte Positionen nicht laden: ${esc(err.message)}</p>`; return; }
   }
   const a = ausschreibungen.find(x=>x.Id===id);
   const eigene = positionen.filter(p=>String(p.ausschreibung)===String(a.Id) || p.ausschreibung===a.objekt);
@@ -291,10 +328,10 @@ async function togglePositionenDetail(id){
         const guenstigster = p.kurztext ? guenstigsterProKurztext[p.kurztext.trim()] : null;
         const teurerAlsMarkt = guenstigster != null && typeof p.ep === 'number' && p.ep > guenstigster;
         return `<tr>
-          <td class="pos-hint">${p.position||''}</td>
-          <td>${p.kurztext||'–'}</td>
-          <td class="num">${p.menge??'–'}</td>
-          <td>${p.einheit||''}</td>
+          <td class="pos-hint">${esc(p.position||'')}</td>
+          <td>${esc(p.kurztext||'–')}</td>
+          <td class="num">${esc(p.menge??'–')}</td>
+          <td>${esc(p.einheit||'')}</td>
           <td class="num">${fmtEUR(p.ep)}</td>
           <td class="num" style="${teurerAlsMarkt?'color:var(--gelb);font-weight:600':''}">${guenstigster!=null ? fmtEUR(guenstigster) : '– (einziger Beleg)'}</td>
         </tr>`;
@@ -419,16 +456,16 @@ function applyPosFilters(){
     return `
     <tr class="pos-row" onclick="togglePosDetail(${i})">
       <td onclick="event.stopPropagation()"><input type="checkbox" class="pos-include" id="posInclude${i}" checked onchange="recomputeStats()"></td>
-      <td class="pos-hint">${p.position||''}</td>
-      <td>${p.kurztext||'–'}</td>
-      <td class="num">${p.menge??'–'}</td>
-      <td>${p.einheit||''}</td>
+      <td class="pos-hint">${esc(p.position||'')}</td>
+      <td>${esc(p.kurztext||'–')}</td>
+      <td class="num">${esc(p.menge??'–')}</td>
+      <td>${esc(p.einheit||'')}</td>
       <td class="num">${epAnzeige}</td>
       <td class="num">${fmtEUR(p.gp)}</td>
-      <td>${objektZuTitel[p.ausschreibung] || p.ausschreibung || '–'}</td>
-      <td>${fmtDate(objektZuDatum[p.ausschreibung])}</td>
+      <td>${esc(objektZuTitel[p.ausschreibung] || p.ausschreibung || '–')}</td>
+      <td>${esc(fmtDate(objektZuDatum[p.ausschreibung]))}</td>
     </tr>
-    <tr class="pos-detail" id="posDetail${i}" style="display:none"><td colspan="9">${p.langtext ? p.langtext.replace(/\\n/g,' ') : '(kein Langtext hinterlegt)'}</td></tr>
+    <tr class="pos-detail" id="posDetail${i}" style="display:none"><td colspan="9">${esc(p.langtext ? p.langtext.replace(/\\n/g,' ') : '(kein Langtext hinterlegt)')}</td></tr>
   `;}).join('') + (treffer.length>200 ? `<tr><td colspan="9" class="hint" style="text-align:center;padding:10px">… ${treffer.length-200} weitere Treffer, Suche eingrenzen</td></tr>` : '');
   window._posAnzeige = anzeige;
   recomputeStats();
@@ -511,7 +548,7 @@ function renderZuschlagsquoteTrend(){
   document.getElementById('trendQuote').innerHTML = quartale.map(q=>{
     const liste = gruppen[q];
     const quote = Math.round(liste.filter(a=>a.status==='gewonnen').length / liste.length * 100);
-    return `<div class="trend-row"><div>${q}</div><div class="track"><div class="fill" style="width:${quote}%"></div></div><div class="num">${quote}% (${liste.length})</div></div>`;
+    return `<div class="trend-row"><div>${esc(q)}</div><div class="track"><div class="fill" style="width:${quote}%"></div></div><div class="num">${quote}% (${liste.length})</div></div>`;
   }).join('');
 }
 
@@ -537,7 +574,7 @@ function renderKonkurrentenRanking(){
   const max = Math.max(...rang.map(r=>r.anzahl));
   document.getElementById('trendKonkurrenten').innerHTML = rang.map(r=>`
     <div class="konk-row">
-      <div>${r.name}</div>
+      <div>${esc(r.name)}</div>
       <div class="track"><div class="fill" style="width:${r.anzahl/max*100}%"></div></div>
       <div class="num">${r.anzahl}× ${r.abweichung!=null ? `<span style="color:${r.abweichung>=0?'var(--gruen)':'var(--rot)'}">${r.abweichung>=0?'+':''}${r.abweichung.toFixed(0)}%</span>` : ''}</div>
     </div>

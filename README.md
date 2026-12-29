@@ -15,7 +15,7 @@ verlinkt nur dorthin – die Prüfung, wer rein darf, macht das Ziel selbst.
 ## Zwei Wege, wie ein Aufruf hier ankommt
 
 **Persönlich, über `index.html`.** Jeder Mitarbeiter bekommt einmal per
-WhatsApp seinen Link: `index.html?m=k7f3`. Der Token landet in localStorage,
+WhatsApp seinen Link: `index.html?m=DEIN-CODE`. Der Token landet in localStorage,
 n8n schlägt ihn in NocoDB nach, zurück kommen `vorname` und `rolle` – daraus
 baut sich die persönliche Startseite mit Gruß, Einsatzkarte und den Kacheln,
 die zur Rolle passen. Ab dem zweiten Aufruf reicht der nackte Link.

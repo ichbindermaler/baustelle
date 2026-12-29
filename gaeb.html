@@ -143,10 +143,10 @@ td{padding:8px;border-bottom:1px solid var(--papier-tief)}
 <datalist id="ortListe"></datalist>
 
 <script>
-/* Zugang: hängt den persönlichen Code an jeden Aufruf von /webhook/buero.
+/* Zugang: hängt den persönlichen Code an jeden Aufruf von /webhook/buero und /webhook/ausschreibungsanalyse.
    n8n gibt Daten nur noch mit gültigem Code heraus. */
 (function(){
-  var ZIEL='/webhook/buero', START='https://baustelle.ichbindeinmaler.de/', original=window.fetch;
+  var ZIELE=['/webhook/buero','/webhook/ausschreibungsanalyse'], START='https://baustelle.ichbindeinmaler.de/', original=window.fetch;
   function code(){ try{ return localStorage.getItem('mb_token')||''; }catch(e){ return ''; } }
   try{
     var u=new URL(location.href), m=u.searchParams.get('m');
@@ -166,7 +166,7 @@ td{padding:8px;border-bottom:1px solid var(--papier-tief)}
     document.body.appendChild(d);
   }
   window.fetch=function(url,opt){
-    if(typeof url!=='string'||url.slice(-ZIEL.length)!==ZIEL||!opt||typeof opt.body!=='string') return original.apply(window,arguments);
+    if(typeof url!=='string'||!ZIELE.some(function(z){ return url.slice(-z.length)===z; })||!opt||typeof opt.body!=='string') return original.apply(window,arguments);
     var neu={}, k; for(k in opt) neu[k]=opt[k];
     try{ var b=JSON.parse(opt.body); if(!b.token) b.token=code(); neu.body=JSON.stringify(b); }catch(e){}
     return original.call(window,url,neu).then(function(r){
@@ -178,6 +178,8 @@ td{padding:8px;border-bottom:1px solid var(--papier-tief)}
 </script>
 <script>
 // ---- Konfiguration ----
+// Fremder Text (GAEB-Datei, Datenbank) wird immer als Text gezeigt, nie als HTML ausgeführt
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const WEBHOOK_URL = 'https://n8n.ichbindeinmaler.de/webhook/ausschreibungsanalyse'; // TODO: n8n-Workflow anlegen
 const BUERO_WEBHOOK_URL = 'https://n8n.ichbindeinmaler.de/webhook/buero'; // bereits aktiv (baustellen-pflege.html)
 const NS = 'http://www.gaeb.de/GAEB_DA_XML/DA80/3.2';
@@ -200,9 +202,9 @@ async function ladeBekannteKonkurrenten(){
     bekannteKonkurrenten = Array.from(gesehen.values())
       .sort((a,b) => a.bieter.localeCompare(b.bieter, 'de'));
     document.getElementById('konkurrentenListe').innerHTML =
-      bekannteKonkurrenten.map(k=>`<option value="${k.bieter}">`).join('');
+      bekannteKonkurrenten.map(k=>`<option value="${esc(k.bieter)}">`).join('');
     const orte = [...new Set(bekannteKonkurrenten.map(k=>k.ort).filter(Boolean))].sort();
-    document.getElementById('ortListe').innerHTML = orte.map(o=>`<option value="${o}">`).join('');
+    document.getElementById('ortListe').innerHTML = orte.map(o=>`<option value="${esc(o)}">`).join('');
     konkurrentenGeladen = true;
   }catch(err){ /* Autovervollständigung ist optional, kein Blocker */ }
 }
@@ -319,10 +321,10 @@ function handleGaebFile(file){
       currentGaeb = { meta, positionen, dateiname: file.name };
       document.getElementById('gaebPreview').style.display = 'block';
       document.getElementById('gaebPreview').innerHTML = `
-        <div class="row"><span>Objekt</span><span class="val">${meta.projekt || '–'}</span></div>
-        <div class="row"><span>Bauherr</span><span class="val">${meta.bauherr || '–'}</span></div>
-        <div class="row"><span>Adresse</span><span class="val">${[meta.strasse, meta.plz, meta.ort].filter(Boolean).join(', ') || '–'}</span></div>
-        <div class="row"><span>Datum</span><span class="val">${meta.datum || '–'}</span></div>
+        <div class="row"><span>Objekt</span><span class="val">${esc(meta.projekt || '–')}</span></div>
+        <div class="row"><span>Bauherr</span><span class="val">${esc(meta.bauherr || '–')}</span></div>
+        <div class="row"><span>Adresse</span><span class="val">${esc([meta.strasse, meta.plz, meta.ort].filter(Boolean).join(', ') || '–')}</span></div>
+        <div class="row"><span>Datum</span><span class="val">${esc(meta.datum || '–')}</span></div>
         <div class="row"><span>Nettosumme</span><span class="val">${fmtEUR(meta.netto)}</span></div>
         <div class="row"><span>Bruttosumme</span><span class="val">${fmtEUR(meta.brutto)}</span></div>
         <div class="row"><span>Positionen</span><span class="val">${meta.anzahl_positionen}</span></div>
@@ -331,7 +333,7 @@ function handleGaebFile(file){
       document.getElementById('gaebStatusMsg').innerHTML = '';
     }catch(err){
       document.getElementById('gaebPreview').style.display='block';
-      document.getElementById('gaebPreview').innerHTML = `<div class="status err">Konnte Datei nicht lesen: ${err.message}</div>`;
+      document.getElementById('gaebPreview').innerHTML = `<div class="status err">Konnte Datei nicht lesen: ${esc(err.message)}</div>`;
       document.getElementById('saveGaebBtn').disabled = true;
     }
   };
@@ -418,10 +420,10 @@ function addBidderRow(container, prefill, startKompakt){
   row.innerHTML = `
     <div class="bidder-kompakt" style="display:${kompaktStart?'flex':'none'};align-items:center;gap:12px;padding:4px 2px;flex-wrap:wrap">
       <div style="flex:1;min-width:140px">
-        <strong>${prefill.bieter||'(ohne Namen)'}</strong>${prefill.ort?' · '+prefill.ort:''}
+        <strong>${esc(prefill.bieter||'(ohne Namen)')}</strong>${esc(prefill.ort?' · '+prefill.ort:'')}
       </div>
       <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--grau);white-space:nowrap">
-        ${fmtEURkurz(prefill.netto)} → ${fmtEURkurz(prefill.brutto)}${prefill.nachlass_pct?' ('+prefill.nachlass_pct+'%)':''}
+        ${fmtEURkurz(prefill.netto)} → ${fmtEURkurz(prefill.brutto)}${esc(prefill.nachlass_pct?' ('+prefill.nachlass_pct+'%)':'')}
       </div>
       <div style="display:flex;gap:6px;align-items:center;white-space:nowrap">
         ${prefill.zuschlag ? '<span class="badge">Zuschlag</span>' : ''}
@@ -432,17 +434,17 @@ function addBidderRow(container, prefill, startKompakt){
     </div>
     <div class="bidder-edit" style="display:${kompaktStart?'none':'block'}">
       <div class="zeile1">
-        <input type="text" placeholder="Bieter" class="b-name" list="konkurrentenListe" value="${prefill.bieter||''}">
-        <input type="text" placeholder="Ort" class="b-ort" list="ortListe" value="${prefill.ort||''}">
+        <input type="text" placeholder="Bieter" class="b-name" list="konkurrentenListe" value="${esc(prefill.bieter||'')}">
+        <input type="text" placeholder="Ort" class="b-ort" list="ortListe" value="${esc(prefill.ort||'')}">
         <button class="rm" onclick="this.closest('.bidder-row').remove()">✕</button>
       </div>
       <div class="zeile2">
-        <div><label class="feld" style="margin:0 0 3px">Netto</label><input type="number" class="b-netto" value="${prefill.netto??''}"></div>
+        <div><label class="feld" style="margin:0 0 3px">Netto</label><input type="number" class="b-netto" value="${esc(prefill.netto??'')}"></div>
         <div><label class="feld" style="margin:0 0 3px">Brutto (vor Nachlass)</label><input type="number" class="b-bruttovor" value="${bruttoVorPrefill}"></div>
       </div>
       <div class="zeile2">
-        <div><label class="feld" style="margin:0 0 3px">Nachlass %</label><input type="number" class="b-nachlass" value="${prefill.nachlass_pct??''}"></div>
-        <div><label class="feld" style="margin:0 0 3px">Brutto (nach Nachlass)</label><input type="number" class="b-bruttonach" value="${prefill.brutto??''}"></div>
+        <div><label class="feld" style="margin:0 0 3px">Nachlass %</label><input type="number" class="b-nachlass" value="${esc(prefill.nachlass_pct??'')}"></div>
+        <div><label class="feld" style="margin:0 0 3px">Brutto (nach Nachlass)</label><input type="number" class="b-bruttonach" value="${esc(prefill.brutto??'')}"></div>
       </div>
       <div class="zuschlag-zeile">
         <label><input type="checkbox" class="b-zuschlag" ${prefill.zuschlag?'checked':''}> Zuschlag</label>
@@ -467,23 +469,23 @@ function addBidderRow(container, prefill, startKompakt){
 async function openDetailAsync(ausschreibung, panel){
   panel.innerHTML = `
     <label class="feld">Titel</label>
-    <input type="text" id="stTitel" value="${ausschreibung.titel || ausschreibung.objekt || ''}">
-    <p class="hint" style="margin:2px 0 14px">Original aus GAEB: „${ausschreibung.objekt || ''}"</p>
+    <input type="text" id="stTitel" value="${esc(ausschreibung.titel || ausschreibung.objekt || '')}">
+    <p class="hint" style="margin:2px 0 14px">Original aus GAEB: „${esc(ausschreibung.objekt || '')}"</p>
     <label class="feld">Vergabenummer</label>
-    <input type="text" id="stVergabenummer" value="${ausschreibung.vergabenummer || ''}" placeholder="z. B. Az.-Nr. laut Vergabeunterlagen">
+    <input type="text" id="stVergabenummer" value="${esc(ausschreibung.vergabenummer || '')}" placeholder="z. B. Az.-Nr. laut Vergabeunterlagen">
     <p class="hint" style="margin:2px 0 14px">Steht nicht in der GAEB-Datei, bitte aus den Vergabeunterlagen eintragen.</p>
     <label class="feld">Submissionstermin</label>
-    <input type="date" id="stDatum" value="${ausschreibung.datum || ''}">
+    <input type="date" id="stDatum" value="${esc(ausschreibung.datum || '')}">
     <p class="hint" style="margin:2px 0 14px">GAEB-Exportdatum kann vom tatsächlichen Termin abweichen – hier korrigieren.</p>
 
     <div class="grid2">
       <div>
         <label class="feld">Bauherr</label>
-        <input type="text" id="stBauherr" value="${ausschreibung.bauherr || ''}">
+        <input type="text" id="stBauherr" value="${esc(ausschreibung.bauherr || '')}">
       </div>
       <div>
         <label class="feld">Architekt</label>
-        <input type="text" id="stArchitekt" value="${ausschreibung.architekt || ''}" placeholder="oft nicht in der GAEB enthalten">
+        <input type="text" id="stArchitekt" value="${esc(ausschreibung.architekt || '')}" placeholder="oft nicht in der GAEB enthalten">
       </div>
     </div>
     <label class="feld">Vergabeart</label>
@@ -495,19 +497,19 @@ async function openDetailAsync(ausschreibung, panel){
       <option value="__manuell__" ${(ausschreibung.vergabeart && !['öffentlich','beschränkt','freihändig'].includes(ausschreibung.vergabeart))?'selected':''}>Sonstige / manuell eingeben</option>
     </select>
     <input type="text" id="stVergabeartManuell" placeholder="z. B. Rahmenvertrag"
-      value="${(ausschreibung.vergabeart && !['öffentlich','beschränkt','freihändig'].includes(ausschreibung.vergabeart)) ? ausschreibung.vergabeart : ''}"
+      value="${esc((ausschreibung.vergabeart && !['öffentlich','beschränkt','freihändig'].includes(ausschreibung.vergabeart)) ? ausschreibung.vergabeart : '')}"
       style="margin-top:8px;display:${(ausschreibung.vergabeart && !['öffentlich','beschränkt','freihändig'].includes(ausschreibung.vergabeart))?'block':'none'}">
     <p class="hint" style="margin:2px 0 14px">Steht nicht in der GAEB-Datei, bitte manuell auswählen.</p>
     <p class="hint" style="margin:10px 0 4px"><strong>Baustellenadresse</strong> (wo tatsächlich gearbeitet wird – steckt selten vollständig in der GAEB, bitte prüfen/eintragen)</p>
     <div class="grid3">
-      <div><label class="feld">PLZ</label><input type="text" id="stPlz" value="${ausschreibung.plz || ''}"></div>
-      <div><label class="feld">Ort</label><input type="text" id="stOrt" value="${ausschreibung.ort || ''}"></div>
-      <div><label class="feld">Straße</label><input type="text" id="stStrasse" value="${ausschreibung.strasse || ''}"></div>
+      <div><label class="feld">PLZ</label><input type="text" id="stPlz" value="${esc(ausschreibung.plz || '')}"></div>
+      <div><label class="feld">Ort</label><input type="text" id="stOrt" value="${esc(ausschreibung.ort || '')}"></div>
+      <div><label class="feld">Straße</label><input type="text" id="stStrasse" value="${esc(ausschreibung.strasse || '')}"></div>
     </div>
     <label class="feld">Ausführungsfrist</label>
     <div class="grid2">
-      <div><input type="date" id="stAusfVon" value="${ausschreibung.ausfuehrung_von || ''}" placeholder="von"></div>
-      <div><input type="date" id="stAusfBis" value="${ausschreibung.ausfuehrung_bis || ''}" placeholder="bis"></div>
+      <div><input type="date" id="stAusfVon" value="${esc(ausschreibung.ausfuehrung_von || '')}" placeholder="von"></div>
+      <div><input type="date" id="stAusfBis" value="${esc(ausschreibung.ausfuehrung_bis || '')}" placeholder="bis"></div>
     </div>
     <p class="hint" style="margin:2px 0 14px">Wandert bei „In Baustellen-Pflege übernehmen" direkt in die geplanten Start-/Endtermine.</p>
 
@@ -516,12 +518,12 @@ async function openDetailAsync(ausschreibung, panel){
     <button class="add-bidder" id="addBidderBtn">+ Bieter hinzufügen</button>
 
     <label class="feld">Hinweise</label>
-    <input type="text" id="hinweise" value="${ausschreibung.notiz || ''}" placeholder="z. B. Nachverhandlung, Besonderheiten...">
+    <input type="text" id="hinweise" value="${esc(ausschreibung.notiz || '')}" placeholder="z. B. Nachverhandlung, Besonderheiten...">
 
     <div class="zuschlag-zeile" style="margin-top:14px">
       <label><input type="checkbox" id="stAbschliessend" ${['submission_erfasst','gewonnen','verloren'].includes(ausschreibung.status)?'checked':''}> Submissionsprotokoll abschließend erfasst</label>
     </div>
-    <p class="hint" style="margin:2px 0 14px">Solange nicht angehakt, bleibt der Status auf „${ausschreibung.status||'kalkuliert'}" – Stammdaten/Bieter können trotzdem gespeichert werden.</p>
+    <p class="hint" style="margin:2px 0 14px">Solange nicht angehakt, bleibt der Status auf „${esc(ausschreibung.status||'kalkuliert')}" – Stammdaten/Bieter können trotzdem gespeichert werden.</p>
 
     <button class="btn" id="saveProtokollBtn">Speichern</button>
     <div id="protokollStatusMsg"></div>
@@ -699,12 +701,12 @@ function renderUebersichtZeilen(){
   empty.style.display='none';
 
   body.innerHTML = gefiltert.map(a=>`
-    <tr class="row" onclick="toggleUebersichtDetail(${a.Id})">
-      <td>${a.datum||'–'}</td><td>${a.titel||a.objekt||'–'}</td>
-      <td><span class="badge">${a.status||''}${a._lokal?' (lokal)':''}</span></td>
-      <td style="color:var(--grau);font-size:12px">${a.notiz ? (a.notiz.length>40 ? a.notiz.slice(0,40)+'…' : a.notiz) : '–'}</td>
+    <tr class="row" onclick="toggleUebersichtDetail(${Number(a.Id)||0})">
+      <td>${esc(a.datum||'–')}</td><td>${esc(a.titel||a.objekt||'–')}</td>
+      <td><span class="badge">${esc(a.status||'')}${esc(a._lokal?' (lokal)':'')}</span></td>
+      <td style="color:var(--grau);font-size:12px">${esc(a.notiz ? (a.notiz.length>40 ? a.notiz.slice(0,40)+'…' : a.notiz) : '–')}</td>
     </tr>
-    <tr class="detail-row" id="detailRow${a.Id}" style="display:none"><td colspan="4"><div class="detail-inner" id="detailPanel${a.Id}"></div></td></tr>
+    <tr class="detail-row" id="detailRow${Number(a.Id)||0}" style="display:none"><td colspan="4"><div class="detail-inner" id="detailPanel${Number(a.Id)||0}"></div></td></tr>
   `).join('');
 }
 
@@ -741,7 +743,7 @@ async function sendToWebhook(url, payload, msgEl, successMsg){
     msgEl.innerHTML = `<div class="status ok">${successMsg}</div>`;
     return daten;
   }catch(err){
-    msgEl.innerHTML = `<div class="status err">Noch nicht mit n8n verbunden (${err.message}).</div>`;
+    msgEl.innerHTML = `<div class="status err">Noch nicht mit n8n verbunden (${esc(err.message)}).</div>`;
     return null;
   }
 }

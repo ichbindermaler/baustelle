@@ -478,10 +478,10 @@ const KACHELN = [
    rollen:['buero','chef']},
 
   {gruppe:'buero',datei:'controlling.html',icon:'diagramm',name:'Controlling & Baustellen',
-   text:'Zahlen und laufende Baustellen auf einen Blick',basis:'buero',marke:'arbeit',
+   text:'Zahlen und laufende Baustellen auf einen Blick',basis:'buero',mitToken:true,marke:'arbeit',
    rollen:['meister','chef','inhaber']},
   {gruppe:'buero',datei:'submissionsanalyse.html',icon:'diagramm',name:'Submissionsanalyse',
-   text:'Ausschreibungen, Zuschlagsquote, Positions-Preisvergleich',basis:'buero',
+   text:'Ausschreibungen, Zuschlagsquote, Positions-Preisvergleich',basis:'buero',mitToken:true,
    rollen:['chef','inhaber']},
   {gruppe:'buero',datei:'kontouebersicht.html',fehlt:true,icon:'diagramm',name:'Kontoübersicht',
    text:'Kontostand und Umsätze',basis:'buero',marke:'geplant',
@@ -559,14 +559,14 @@ const ICONS = {
 };
 
 const DEMO_MITARBEITER = {
-  'k7f3':{vorname:'Fabian',rolle:'chef'},
-  'a2b9':{vorname:'Katharina',rolle:'buero'},
-  'm4x1':{vorname:'Uli',rolle:'buero'},
-  'd8p2':{vorname:'Jonas',rolle:'geselle'},
-  'r5t7':{vorname:'Marco',rolle:'vorarbeiter'},
-  'w9q4':{vorname:'Stefan',rolle:'meister'},
-  'z3n6':{vorname:'Alex',rolle:'azubi'},
-  'th9c':{vorname:'Thomas',rolle:'inhaber'}
+  'demo-chef':{vorname:'Carla',rolle:'chef'},
+  'demo-buero':{vorname:'Berta',rolle:'buero'},
+  'demo-buero2':{vorname:'Bodo',rolle:'buero'},
+  'demo-geselle':{vorname:'Gerd',rolle:'geselle'},
+  'demo-vorarbeiter':{vorname:'Viktor',rolle:'vorarbeiter'},
+  'demo-meister':{vorname:'Moritz',rolle:'meister'},
+  'demo-azubi':{vorname:'Anton',rolle:'azubi'},
+  'demo-inhaber':{vorname:'Ina',rolle:'inhaber'}
 };
 
 /* Wo bin ich heute/morgen, wer kommt mit - separater, leiser Aufruf,
@@ -671,7 +671,7 @@ function tokenErmitteln(){
 }
 
 async function mitarbeiterLaden(token){
-  if (CONFIG.DEMO_MODUS) return DEMO_MITARBEITER[token] || DEMO_MITARBEITER['k7f3'];
+  if (CONFIG.DEMO_MODUS) return DEMO_MITARBEITER[token] || DEMO_MITARBEITER['demo-chef'];
   if (!token) return null;                       // noch nie eingerichtet
   const antwort = await fetch(CONFIG.WEBHOOK_URL,{
     method:'POST', headers:{'Content-Type':'application/json'},
