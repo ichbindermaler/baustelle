@@ -397,6 +397,7 @@ function laden(){
     vorschlaegeTrennen(); geladenUm=Date.now();
     // Zugang hat funktioniert: auch für die Push merken, sonst fehlt dort nach einem neuen Code der Ort
     if(lokalLesen('mt1_push')) pushZugangMerken().catch(function(){});
+    pushAuffrischen();
     setStatus(''); meldung(r[1]? '' : 'Die Baustellen konnten gerade nicht geladen werden. Notizen gehen trotzdem.', !r[1]);
     zeigen(); nachsenden(); if(einrichtenOffen) einrichtenZeigen(); else autoCheck();
   }).catch(function(e){
@@ -536,6 +537,8 @@ function autoZeile(){
   if(DEMO) return '';
   var g=daten.geraet, t='🛰 Ankunft und Abfahrt automatisch vorschlagen lassen';
   if(g){ var d=new Date(g.zuletzt); t='🛰 Automatik verbunden · '+(g.orte===1? '1 Ort' : g.orte+' Orte')+' · zuletzt '+(isoDatum(d)===heute? zuUhr(d.getHours()*60+d.getMinutes()) : pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'); }
+  // Push war an, das Handy erlaubt sie aber nicht mehr: sagen statt schweigen
+  if(pushMoeglich() && lokalLesen('mt1_push') && Notification.permission!=='granted') t='🔕 Mitteilungen sind auf diesem Handy aus. Hier antippen und wieder einschalten.';
   return '<button class="autozeile" id="autoEinrichten">'+t+'</button>';
 }
 function ownTracksLink(){
@@ -549,7 +552,7 @@ function einrichtenZeigen(){
   var ios=istIphone(), an = pushMoeglich() && Notification.permission==='granted' && lokalLesen('mt1_push');
   var h='<h3>Automatisch vorschlagen</h3><p style="font-size:14px;line-height:1.45;margin:4px 0 10px">Dein Handy merkt, wenn du an der Firma oder einer Baustelle ankommst oder wegfährst, und fragt kurz nach. <b>Eingetragen wird nur, was du mit „Stimmt“ bestätigst.</b> Offene Vorschläge siehst nur du, spätestens zum Feierabend.</p>';
   h+='<div class="schritt"><b>1. Nachfrage aufs Handy</b>'+(pushMoeglich()
-    ? (an? '<p>✓ Ist auf diesem Handy an.</p>' : '<p>Damit du per Push gefragt wirst.</p><button class="knopf" id="pushAn">Push einschalten</button>')
+    ? (an? '<p>✓ Ist auf diesem Handy an.</p><button class="knopf" id="pushProbe">Probe-Mitteilung zeigen</button>' : '<p>Damit du per Push gefragt wirst.</p><button class="knopf" id="pushAn">Push einschalten</button>')
     : (ios? '<p>Auf dem iPhone geht das nur vom Home-Bildschirm aus: in Safari deine Startseite öffnen, auf „Teilen“ und „Zum Home-Bildschirm“ tippen und „Mein Tag“ ab dann von dort öffnen.</p>' : '<p>Dieser Browser kann keine Push. Bitte in Chrome öffnen.</p>'))+'<div class="fehlt" id="pushInfo"></div></div>';
   h+='<div class="schritt"><b>2. OwnTracks laden</b><p>Kostenlose App, die im Hintergrund Ankunft und Abfahrt erkennt.</p><a class="knopf" target="_blank" rel="noopener" href="'+(ios? 'https://apps.apple.com/de/app/owntracks/id692424691' : 'https://play.google.com/store/apps/details?id=org.owntracks.android')+'">'+(ios? 'Im App Store öffnen' : 'Im Play Store öffnen')+'</a></div>';
   h+='<div class="schritt"><b>3. OwnTracks einmal öffnen</b><p>Standort '+(ios? 'zuerst „Beim Verwenden der App“ erlauben, danach in den iPhone-Einstellungen unter OwnTracks auf <b>„Immer“</b> stellen und „Genauer Standort“ anlassen.' : 'auf <b>„Immer zulassen“</b> stellen, Benachrichtigungen erlauben und den Akku für OwnTracks auf „Nicht eingeschränkt“.')+'</p></div>';
@@ -560,22 +563,41 @@ function einrichtenZeigen(){
   document.getElementById('blattInnen').innerHTML=h;
   document.getElementById('schleier').classList.add('offen'); document.getElementById('blatt').classList.add('offen');
 }
-function pushEinschalten(){
-  var info=document.getElementById('pushInfo'); info.textContent='Einen Moment …';
+// Handy beim Server anmelden. neu=true holt eine frische Anmeldung, falls die alte tot ist.
+function pushVerbinden(neu){
   function schluesselBytes(t){ var r=atob((t+'==='.slice((t.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/')), b=new Uint8Array(r.length); for(var i=0;i<r.length;i++) b[i]=r.charCodeAt(i); return b; }
-  // Erst fragen: iPhones zeigen die Abfrage nur direkt nach dem Antippen
-  Notification.requestPermission().then(function(a){
-    if(a!=='granted') throw new Error('Push ist für diese Seite nicht erlaubt. Bitte in den Handy-Einstellungen freigeben.');
-    return navigator.serviceWorker.register('sw.js');
-  }).then(function(){ return Promise.all([navigator.serviceWorker.ready, senden({aktion:'push_schluessel'})]); })
+  return navigator.serviceWorker.register('sw.js').then(function(){ return Promise.all([navigator.serviceWorker.ready, senden({aktion:'push_schluessel'})]); })
   .then(function(x){
-    return x[0].pushManager.getSubscription().then(function(alt){ return alt || x[0].pushManager.subscribe({userVisibleOnly:true, applicationServerKey:schluesselBytes(x[1].schluessel)}); });
+    var pm=x[0].pushManager;
+    return pm.getSubscription().then(function(alt){ return alt && neu? alt.unsubscribe().then(function(){ return null; }) : alt; })
+      .then(function(alt){ return alt || pm.subscribe({userVisibleOnly:true, applicationServerKey:schluesselBytes(x[1].schluessel)}); });
   }).then(function(abo){ return senden({aktion:'push_anmelden', endpoint:abo.endpoint}); })
   .then(function(r){
     if(!r || !r.ok) throw new Error((r&&r.fehler)||'keine Bestätigung vom Server');
     return pushZugangMerken();
-  }).then(function(){ lokalSchreiben('mt1_push',1); if(einrichtenOffen) einrichtenZeigen(); })
-  .catch(function(e){ info.textContent='Hat nicht geklappt: '+e.message; });
+  }).then(function(){ lokalSchreiben('mt1_push',1); });
+}
+function pushEinschalten(probe){
+  var info=document.getElementById('pushInfo'); info.textContent='Einen Moment …';
+  // Erst fragen: iPhones zeigen die Abfrage nur direkt nach dem Antippen
+  Notification.requestPermission().then(function(a){
+    if(a!=='granted') throw new Error('Push ist für diese Seite nicht erlaubt. Bitte in den Handy-Einstellungen freigeben.');
+    return pushVerbinden(probe);
+  }).then(function(){ if(einrichtenOffen) einrichtenZeigen(); if(probe) return probeZeigen(); })
+  .catch(function(e){ info=document.getElementById('pushInfo')||info; info.textContent='Hat nicht geklappt: '+e.message; });
+}
+// Einmal je Öffnen still nachsehen, ob die Anmeldung noch lebt, und sie sonst erneuern
+var pushGeprueft=false;
+function pushAuffrischen(){
+  if(pushGeprueft || !lokalLesen('mt1_push') || !pushMoeglich() || Notification.permission!=='granted') return;
+  pushGeprueft=true;
+  pushVerbinden(false).catch(function(){});
+}
+// Probe: meldet dieses Handy neu an und zeigt sofort eine Mitteilung mit denselben Symbolen wie in sw.js
+function probeZeigen(){
+  return navigator.serviceWorker.ready.then(function(reg){
+    return reg.showNotification('Mein Tag: Probe', {body:'So sehen die Nachfragen aus. Hier musst du nichts tun.', tag:'mein-tag-probe', renotify:true, icon:'mitteilung-192.png', badge:'mitteilung-badge.png', data:{ids:[]}});
+  }).then(function(){ var i=document.getElementById('pushInfo'); if(i) i.textContent='Probe ist raus. Schau oben in deine Mitteilungen.'; });
 }
 // Die Push selbst enthält keinen Ort. Der Hintergrunddienst holt ihn mit diesem Zugang direkt vom Firmenserver.
 function pushZugangMerken(){ return window.caches? caches.open('mein-tag').then(function(c){ return c.put('zugang', new Response(TOKEN)); }) : Promise.resolve(); }
@@ -583,6 +605,7 @@ document.addEventListener('click',function(e){
   var id=e.target && e.target.id;
   if(id==='autoEinrichten') einrichtenZeigen();
   if(id==='pushAn') pushEinschalten();
+  if(id==='pushProbe') pushEinschalten(true);
   if(id==='einrichtenZu'){ blattZu(); if(Date.now()-geladenUm>5000) laden(); }
 });
 
