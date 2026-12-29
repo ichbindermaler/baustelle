@@ -473,7 +473,7 @@ const KACHELN = [
   {gruppe:'buero',datei:'was-war-los.html',icon:'liste',name:'Bautagebücher',
    text:'Berichte einsehen, bei Bedarf zur Bearbeitung freigeben',basis:'buero',mitToken:true,
    rollen:['buero','chef']},
-  {gruppe:'buero',datei:'https://info.ichbindermaler.de/videofreigabe',icon:'haken',
+  {gruppe:'buero',datei:'https://info.ichbindermaler.de/videofreigabe',mitToken:true,icon:'haken',
    name:'Videofreigabe',text:'Freigabestatus der Kundenvideos',
    rollen:['buero','chef']},
 
@@ -489,8 +489,11 @@ const KACHELN = [
   {gruppe:'buero',datei:'depotuebersicht.html',fehlt:true,icon:'diagramm',name:'Depotübersicht',
    text:'Wertpapierdepot im Blick',basis:'buero',marke:'geplant',
    rollen:['chef','inhaber']},
+  {gruppe:'buero',datei:'anfragen_urlaub.html',icon:'liste',name:'Urlaubsanfragen',
+   text:'Anfragen der Urlaubsaktion, Rückruf und Notizen',basis:'buero',mitToken:true,marke:'arbeit',
+   rollen:['chef']},
   {gruppe:'buero',datei:'tracking-uebersicht.html',icon:'diagramm',name:'Tracking-Übersicht',
-   text:'Aufrufe, Klicks und Anfragen der Website',basis:'buero',
+   text:'Aufrufe, Klicks und Anfragen der Website',basis:'buero',mitToken:true,
    rollen:['chef','inhaber']},
   {gruppe:'buero',datei:'wiedervorlage.html',fehlt:true,icon:'uhr',name:'Wiedervorlage',
    text:'Aufgaben und Angebote nachfassen',basis:'buero',marke:'geplant',
@@ -709,7 +712,10 @@ function sym(name, klasse){
    Manche Tools - Controlling, Kapazitätsplanung - liegen aber bewusst im
    privaten buero-Repo hinter Cloudflare Access. Das Feld "basis" steuert das. */
 function kachelZiel(k){
-  if (/^https?:\/\//.test(k.datei)) return k.datei;   // volle externe URL, unverändert
+  if (/^https?:\/\//.test(k.datei)){                 // volle externe URL, mit Zugang nur bei mitToken
+    const token = k.mitToken ? localStorage.getItem('mb_token') : '';
+    return k.datei + (token ? '?m=' + encodeURIComponent(token) : '');
+  }
   if (k.basis === 'buero'){
     // mitToken: Das buero-Repo liegt auf einer anderen Adresse und kennt den Zugang sonst nicht.
     // Die Seite merkt ihn sich und nimmt ihn sofort wieder aus der Adresszeile.

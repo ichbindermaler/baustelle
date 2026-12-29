@@ -804,12 +804,13 @@ var KACHELN = [
   {"g":"buero","datei":"kunden.html","basis":"buero","mitToken":true,"icon":"liste","name":"Baustellen & Kunden","text":"Von der Baustelle zum Kunden und zurück"},
   {"g":"buero","datei":"gaeb.html","basis":"buero","mitToken":true,"icon":"karte","name":"GAEB","text":"Ausschreibungen hochladen, Submissionsprotokoll erfassen"},
   {"g":"buero","datei":"was-war-los.html","basis":"buero","mitToken":true,"icon":"liste","name":"Bautagebücher","text":"Berichte einsehen, bei Bedarf zur Bearbeitung freigeben"},
-  {"g":"buero","datei":"https://info.ichbindermaler.de/videofreigabe","basis":"extern","icon":"haken","name":"Videofreigabe","text":"Freigabestatus der Kundenvideos"},
+  {"g":"buero","datei":"https://info.ichbindermaler.de/videofreigabe","basis":"extern","mitToken":true,"icon":"haken","name":"Videofreigabe","text":"Freigabestatus der Kundenvideos"},
   {"g":"buero","datei":"controlling.html","basis":"buero","mitToken":true,"icon":"diagramm","name":"Controlling & Baustellen","text":"Zahlen und laufende Baustellen auf einen Blick","marke":"arbeit"},
   {"g":"buero","datei":"submissionsanalyse.html","basis":"buero","mitToken":true,"icon":"diagramm","name":"Submissionsanalyse","text":"Ausschreibungen, Zuschlagsquote, Positions-Preisvergleich"},
   {"g":"buero","datei":"kontouebersicht.html","basis":"buero","icon":"diagramm","name":"Kontoübersicht","text":"Kontostand und Umsätze","marke":"geplant"},
   {"g":"buero","datei":"depotuebersicht.html","basis":"buero","icon":"diagramm","name":"Depotübersicht","text":"Wertpapierdepot im Blick","marke":"geplant"},
-  {"g":"buero","datei":"tracking-uebersicht.html","basis":"buero","icon":"diagramm","name":"Tracking-Übersicht","text":"Aufrufe, Klicks und Anfragen der Website"},
+  {"g":"buero","datei":"anfragen_urlaub.html","basis":"buero","mitToken":true,"icon":"liste","name":"Urlaubsanfragen","text":"Anfragen der Urlaubsaktion, Rückruf und Notizen","marke":"arbeit"},
+  {"g":"buero","datei":"tracking-uebersicht.html","basis":"buero","mitToken":true,"icon":"diagramm","name":"Tracking-Übersicht","text":"Aufrufe, Klicks und Anfragen der Website"},
   {"g":"buero","datei":"wiedervorlage.html","basis":"buero","icon":"uhr","name":"Wiedervorlage","text":"Aufgaben und Angebote nachfassen","marke":"geplant"},
   {"g":"buero","datei":"anfrage-neu.html","basis":"baustelle","icon":"stift","name":"Neue Anfrage","text":"Kundenanfrage aufnehmen","marke":"geplant"},
   {"g":"buero","datei":"kontakt.html","basis":"baustelle","icon":"stift","name":"Kundenanfrage","text":"Kontakt vor Ort aufnehmen","marke":"geplant"},
@@ -906,7 +907,7 @@ var TOKEN = (function(){
   return t;
 })();
 function ziel(k){
-  if(k.basis==='extern') return k.datei;
+  if(k.basis==='extern') return k.datei+(k.mitToken&&TOKEN?'?m='+encodeURIComponent(TOKEN):'');
   if(k.basis==='buero') return CONFIG.BUERO_URL+k.datei+(k.mitToken&&TOKEN?'?m='+encodeURIComponent(TOKEN):'');
   return CONFIG.BAUSTELLE_URL+k.datei;
 }
